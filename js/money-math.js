@@ -17,50 +17,59 @@ function categoryBreakdownData(filtered){
 function debtPaid(d){ return (d.payments||[]).reduce((s,p)=>s+p.amount,0); }
 function debtRemaining(d){ return Math.max(0, d.total - debtPaid(d)); }
 
+function installmentDate(start, offset){
+  const month = new Date(start.getFullYear(), start.getMonth() + offset, 1);
+  const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  month.setDate(Math.min(start.getDate(), lastDay));
+  return month;
+}
+
 function emiMonthsElapsed(startDate){
-  const start = new Date(startDate+'T00:00:00'); const today = new Date();
-  let months = (today.getFullYear()-start.getFullYear())*12 + (today.getMonth()-start.getMonth());
-  if(today.getDate() >= start.getDate()) months += 1;
-  return Math.max(0, months);
+  const start = new Date(startDate+'T00:00:00');
+  const today = new Date();
+  const months = (today.getFullYear()-start.getFullYear())*12 + today.getMonth()-start.getMonth();
+  return Math.max(0, months + Number(installmentDate(start, months) <= today));
+}
+
+function paidInstallments(d){
+  const cents = Math.round(d.emiAmount * 100);
+  return cents > 0 ? Math.min(d.tenure, Math.floor(Math.round(debtPaid(d)*100) / cents)) : 0;
 }
 
 function debtOverdueCount(d){
-  if(d.type!=='emi') return 0;
-  const expected = Math.min(emiMonthsElapsed(d.startDate), d.tenure);
-  return Math.max(0, expected - (d.payments||[]).length);
+  return d.type === 'emi' ? buildEmiSchedule(d).filter(row => row.overdue).length : 0;
 }
 
 function emiPayoffDate(d){
-  if(d.type!=='emi') return null;
-  const remainingInstallments = Math.max(0, d.tenure - (d.payments||[]).length);
-  if(remainingInstallments<=0) return null;
+  if(d.type !== 'emi' || paidInstallments(d) >= d.tenure) return null;
   const today = new Date();
-  return new Date(today.getFullYear(), today.getMonth()+remainingInstallments, 1);
+  return new Date(today.getFullYear(), today.getMonth()+d.tenure-paidInstallments(d), 1);
 }
 
 function buildEmiSchedule(d){
   if(d.type !== 'emi') return [];
   const start = new Date(d.startDate+'T00:00:00');
-  const sortedPayments = [...(d.payments||[])].sort((a,b)=> a.date.localeCompare(b.date));
-  const todayStr = toLocalDateStr(new Date());
-  const schedule = [];
-  for(let i=0; i<d.tenure; i++){
-    const dueDateObj = new Date(start.getFullYear(), start.getMonth()+i, start.getDate());
-    const dueDateStr = toLocalDateStr(dueDateObj);
-    const payment = sortedPayments[i];
-    schedule.push({
-      installmentNo: i+1,
-      dueDate: dueDateStr,
-      amount: d.emiAmount,
-      paid: !!payment,
-      paidDate: payment ? payment.date : null,
-      paidAmount: payment ? payment.amount : null,
-      paidAt: payment ? (payment.createdAt || null) : null,
-      paymentId: payment ? payment.id : null,
-      overdue: !payment && dueDateStr < todayStr
-    });
-  }
-  return schedule;
+  const payments = [...(d.payments || [])].sort((a,b)=> a.date.localeCompare(b.date));
+  const today = toLocalDateStr(new Date());
+  const installment = Math.round(d.emiAmount * 100);
+  let paymentIndex = 0, available = 0;
+  return Array.from({length:d.tenure}, (_, index) => {
+    const dueDate = toLocalDateStr(installmentDate(start, index));
+    let applied = 0, last = null;
+    while(applied < installment && paymentIndex < payments.length){
+      const payment = payments[paymentIndex];
+      if(!available) available = Math.max(0, Math.round(payment.amount * 100) || 0);
+      const used = Math.min(installment - applied, available);
+      applied += used;
+      available -= used;
+      if(used) last = payment;
+      if(!available) paymentIndex++;
+    }
+    const paid = installment > 0 && applied === installment;
+    return { installmentNo:index+1, dueDate, amount:installment/100, paid, paidAmount:applied/100,
+      remainingAmount:(installment-applied)/100, overdue:!paid && dueDate < today,
+      paidDate:last?.date || null, paidAt:last?.createdAt || null, paymentId:last?.id || null };
+  });
 }
 
 function goalSaved(g){ return (g.initialSaved||0) + (g.contributions||[]).reduce((s,c)=>s+c.amount,0); }

@@ -74,15 +74,16 @@
   assertEqual(emiMonthsElapsed(monthsAgoDay1(5)), 6, 'emiMonthsElapsed counts 5 full months back as 6 elapsed');
 
   // --- debtOverdueCount ---
-  const emiDebt = { type:'emi', startDate: monthsAgoDay1(5), tenure:12, payments:[{},{},{}] };
-  assertEqual(debtOverdueCount(emiDebt), 3, 'debtOverdueCount = months elapsed (6) minus payments made (3)');
+  const payment = {date:monthsAgoDay1(5),amount:100};
+  const emiDebt = { type:'emi', startDate: monthsAgoDay1(5), emiAmount:100, tenure:12, payments:Array(3).fill(payment) };
+  assertEqual(debtOverdueCount(emiDebt), new Date().getDate()===1 ? 2 : 3, 'debtOverdueCount = months elapsed (6) minus payments made (3)');
   assertEqual(debtOverdueCount({ ...emiDebt, type:'onetime' }), 0, 'debtOverdueCount is always 0 for non-EMI debts');
-  assertEqual(debtOverdueCount({ ...emiDebt, payments:[{},{},{},{},{},{},{}] }), 0, 'debtOverdueCount clamps at 0 when fully paid up');
+  assertEqual(debtOverdueCount({ ...emiDebt, payments:Array(7).fill(payment) }), 0, 'debtOverdueCount clamps at 0 when fully paid up');
 
   // --- emiPayoffDate ---
   assertEqual(emiPayoffDate({ type:'onetime', tenure:4, payments:[] }), null, 'emiPayoffDate is null for non-EMI debts');
-  assertEqual(emiPayoffDate({ type:'emi', tenure:4, payments:[{},{},{},{}] }), null, 'emiPayoffDate is null once all installments are paid');
-  const payoff = emiPayoffDate({ type:'emi', tenure:4, payments:[{}] });
+  assertEqual(emiPayoffDate({ type:'emi', tenure:4, emiAmount:100, payments:Array(4).fill(payment) }), null, 'emiPayoffDate is null once all installments are paid');
+  const payoff = emiPayoffDate({ type:'emi', tenure:4, emiAmount:100, payments:[payment] });
   assertTrue(payoff instanceof Date, 'emiPayoffDate returns a Date when installments remain');
 
   // --- buildEmiSchedule ---
@@ -96,6 +97,17 @@
   assertEqual(schedule[2].overdue, true, 'buildEmiSchedule flags an unpaid, past-due installment as overdue');
   assertEqual(schedule[5].overdue, false, 'buildEmiSchedule never flags a future installment as overdue, paid or not');
   assertEqual(buildEmiSchedule({ type:'onetime' }).length, 0, 'buildEmiSchedule returns empty array for non-EMI debts');
+
+  const jan31 = {type:'emi',startDate:'2026-01-31',tenure:3,emiAmount:1000,payments:[]};
+  const partial = buildEmiSchedule({...jan31,payments:[{amount:100,date:'2026-01-31'}]});
+  assertEqual(partial[1].dueDate,'2026-02-28','January 31 clamps to February 28');
+  assertEqual(partial[2].dueDate,'2026-03-31','March returns to the original day');
+  assertEqual(buildEmiSchedule({...jan31,startDate:'2028-01-31'})[1].dueDate,'2028-02-29','Leap-year February');
+  assertEqual(partial[0].paid,false,'Partial payment leaves installment open');
+  assertEqual(partial[0].remainingAmount,900,'Partial installment balance');
+  const combined = buildEmiSchedule({...jan31,payments:[{amount:100,date:'2026-01-31'},{amount:1400,date:'2026-02-01'}]});
+  assertEqual(combined[0].paid,true,'Two payments complete one installment');
+  assertEqual(combined[1].remainingAmount,500,'Excess goes toward the following installment');
 
   // --- goalSaved / goalRemaining ---
   assertEqual(goalSaved({ initialSaved:100, contributions:[{amount:50},{amount:25}] }), 175, 'goalSaved adds initialSaved plus all contributions');
