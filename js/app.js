@@ -169,7 +169,7 @@
   let accounts = defaultAccounts();
   let charts = { weekTrend:null };
   let currentReport = null;
-  let editingId = null;
+  let editingId = null, entryAtOpen = null;
   let editingDebtId = null;
   let editingGoalId = null;
   let editingReminderId = null;
@@ -685,6 +685,8 @@
     if(!Array.isArray(reminders)) reminders = [];
     if(!Array.isArray(goals)) goals = [];
     goals.forEach(g=>{ if(!Array.isArray(g.contributions)) g.contributions = []; });
+    ledgerSync.remember('transactions',transactions);
+    ledgerSync.remember('goals',goals);
     if(!Array.isArray(accounts) || accounts.length===0) accounts = defaultAccounts();
     // Auto-repair for a device already stuck with a duplicate-id accounts array (see
     // dedupeAccountsById's own comment) - runs on every launch, before anything else reads
@@ -746,20 +748,51 @@
       if(window.trackrSync.purgeQueuedTables) await window.trackrSync.purgeQueuedTables(['transactions','debts','goals']);
     }
   }
-  async function saveTransactions(){
-    try{
-      const disk = await window.storage.get('transactions');
-      const diskArr = disk ? JSON.parse(disk.value) : [];
-      if(Array.isArray(diskArr)){
-        const byId = {};
-        diskArr.forEach(t=>{ if(t && t.id && !recentlyDeletedTxIds.has(t.id)) byId[t.id] = t; });
-        transactions.forEach(t=>{ if(t && t.id) byId[t.id] = t; });
-        transactions = Object.values(byId);
-      }
-      await window.storage.set('transactions', JSON.stringify(transactions));
-    } catch(e){ console.error(e); alert('Could not save your entry. Please check your connection and try again.'); }
-    if(currentUser) window.trackrSync.syncUpsertTransactions(currentUser.id, transactions);
+  async function clearLedgerJournal(user){
+    await ledgerSync.flush(user);
+    for(const {key} of ledgerSync.journal(user)) localStorage.removeItem(key);
   }
+
+  function rebuildLinkedPayments(){
+    for(const debt of [...debts,...receivables]){
+      const payments=transactions.filter(t=>t.debtId===debt.id);
+      debt.payments=payments.map(t=>({
+        id:debt.payments?.find(p=>p.txId===t.id)?.id || t.id, txId:t.id,
+        amount:t.amount,date:t.date,createdAt:t.createdAt
+      }));
+    }
+  }
+  window.addEventListener('trackr-ledger-result',({detail:{op,remote}})=>{
+    if(currentUser?.id!==op.user || ledgerSync.equal(remote,op.after)) return;
+    const rows = op.table==='transactions' ? transactions : goals;
+    const i = rows.findIndex(r=>r.id===op.id);
+    if(!ledgerSync.equal(ledgerSync.normalize(op.table,rows[i]),op.after)) return;
+    if(remote && i>=0) rows[i]=remote;
+    else if(remote) rows.push(remote);
+    else if(i>=0) rows.splice(i,1);
+    ledgerSync.remember(op.table,rows);
+    window.storage.set(op.table,JSON.stringify(rows));
+    if(op.table==='transactions'){ rebuildLinkedPayments(); persistLocalKeys([['debts',debts],['receivables',receivables]]); }
+    if(appStarted) refreshAll();
+  });
+  window.addEventListener('trackr-ledger-conflict',({detail})=>{
+    if(currentUser?.id===detail.user) showAppToast('A change needs review. Open Account & Backup → Integrity Check.');
+  });
+
+  async function saveLedger(table,rows,localOnly=false){
+    const user = currentUser?.id;
+    try{
+      if(localOnly) ledgerSync.remember(table,rows);
+      else ledgerSync.capture(user,table,rows);
+      const saved = await window.storage.set(table,JSON.stringify(rows));
+      if(!saved) throw new Error('Device storage is unavailable');
+    }catch(error){
+      showAppToast('Trackr could not save this change on this device. Keep the app open and retry.');
+      throw error;
+    }
+    if(user) ledgerSync.flush(user).catch(console.error);
+  }
+  function saveTransactions(localOnly=false){ return saveLedger('transactions',transactions,localOnly); }
   async function saveCategories(){
     try{ await window.storage.set('categories', JSON.stringify(categories)); } catch(e){ console.error(e); }
     // Persists every scope's bucket (harmless - a scope this device isn't currently signed in as
@@ -774,10 +807,7 @@
   async function saveSettings(){ try{ await window.storage.set('settings', JSON.stringify(settings)); } catch(e){ console.error(e); } }
   async function saveRecurring(){ try{ await window.storage.set('recurring', JSON.stringify(recurring)); } catch(e){ console.error(e); } }
   async function saveReminders(){ try{ await window.storage.set('reminders', JSON.stringify(reminders)); } catch(e){ console.error(e); } }
-  async function saveGoals(){
-    try{ await window.storage.set('goals', JSON.stringify(goals)); } catch(e){ console.error(e); }
-    if(currentUser) window.trackrSync.syncUpsertGoals(currentUser.id, goals);
-  }
+  function saveGoals(localOnly=false){ return saveLedger('goals',goals,localOnly); }
   async function saveAccounts(){
     try{ await window.storage.set('accounts', JSON.stringify(accounts)); } catch(e){ console.error(e); }
     if(currentUser) window.trackrSync.syncUpsertAccounts(currentUser.id, accounts);
@@ -798,7 +828,7 @@
       }
       await window.storage.set('debts', JSON.stringify(debts));
     } catch(e){ console.error(e); }
-    if(currentUser) window.trackrSync.syncUpsertDebts(currentUser.id, debts);
+    if(currentUser) await window.trackrSync.syncUpsertDebts(currentUser.id, debts);
   }
   async function saveReceivables(){
     try{
@@ -812,7 +842,7 @@
       }
       await window.storage.set('receivables', JSON.stringify(receivables));
     } catch(e){ console.error(e); }
-    if(currentUser) window.trackrSync.syncUpsertReceivables(currentUser.id, receivables);
+    if(currentUser) await window.trackrSync.syncUpsertReceivables(currentUser.id, receivables);
   }
   // saveTransactions/saveDebts/saveReceivables merge against whatever's currently on disk (by
   // id) rather than overwriting outright - that's deliberate for ordinary edits (protects a
@@ -856,6 +886,8 @@
   async function clearFinancialDataNoSync(){
     await markAllKnownIdsDeletedForHardClear();
     transactions = []; debts = []; receivables = []; goals = []; budgets = {};
+    ledgerSync.remember('transactions',[]);
+    ledgerSync.remember('goals',[]);
     await persistLocalKeys([
       ['transactions', transactions], ['debts', debts], ['receivables', receivables],
       ['goals', goals], ['budgets', budgets]
@@ -907,6 +939,7 @@
   async function performCloudResetDelete(userId, opts){
     const silent = !!(opts && opts.silent);
     try{ await window.storage.set('resetInProgress', JSON.stringify({ userId, startedAt: Date.now() })); }catch(e){}
+    await clearLedgerJournal(userId);
     if(window.trackrSync.purgeQueuedTables) await window.trackrSync.purgeQueuedTables(RESET_CLOUD_TABLES);
     const results = await window.trackrSync.deleteAllCloudDataForUser(userId);
     try{ await window.storage.delete('resetInProgress'); }catch(e){}
@@ -1677,7 +1710,7 @@
       list.filter(d=>d.type==='emi').forEach(d=>{
         buildEmiSchedule(d).forEach(inst=>{
           if(!inst.paid && inst.dueDate<=in30){
-            items.push({ type:itemType, id:d.id, label:d.name, dueLabel:formatHuman(inst.dueDate), sortDate:inst.dueDate, amount:inst.amount, kind:kindLabel, overdue:inst.dueDate<todayStr, installmentDate:inst.dueDate });
+            items.push({ type:itemType, id:d.id, label:d.name, dueLabel:formatHuman(inst.dueDate), sortDate:inst.dueDate, amount:inst.remainingAmount, kind:kindLabel, overdue:inst.dueDate<todayStr, installmentDate:inst.dueDate });
           }
         });
       });
@@ -1738,7 +1771,9 @@
       const list = isReceivable ? receivables : debts;
       const debt = list.find(d=>d.id===item.id); if(!debt) return;
       const account = accounts[0] ? accounts[0].name : 'Cash';
-      await logDebtPayment(item.id, debt.emiAmount, item.installmentDate || toLocalDateStr(new Date()), account);
+      const due = buildEmiSchedule(debt).find(row=>row.dueDate===item.installmentDate);
+      if(!due || due.paid) return;
+      await logDebtPayment(item.id, due.remainingAmount, item.installmentDate || toLocalDateStr(new Date()), account);
     }
   }
   function openUpcomingItemDetail(item){
@@ -1814,7 +1849,7 @@
       await (linkedIsReceivable ? saveReceivables() : saveDebts());
     }
     await saveTransactions();
-    if(currentUser) window.trackrSync.syncDeleteTransaction(currentUser.id, id);
+
     await pruneDuplicateDismissalsForDeletedTx(id);
     refreshAll();
     return true;
@@ -1824,6 +1859,7 @@
   function startEditTransaction(id){
     const t = transactions.find(x=>x.id===id); if(!t) return;
     editingId = id;
+    entryAtOpen = ledgerSync.normalize('transactions',t);
     switchTab('add');
     document.querySelectorAll('#entry-form .type-btn').forEach(b=> b.classList.toggle('active', b.dataset.type===t.type));
     document.getElementById('entry-type').value = t.type;
@@ -1881,7 +1917,20 @@
     if(!date || !category || isNaN(amount) || amount<=0){ alert('Please fill in the date, category and a valid amount greater than 0.'); return; }
     if(editingId){
       const idx = transactions.findIndex(t=>t.id===editingId);
-      if(idx>-1) transactions[idx] = { ...transactions[idx], type, date, category, account, amount, note };
+      const draft={...entryAtOpen,type,date,category,account,amount,note};
+      try{
+        const current=ledgerSync.normalize('transactions',transactions[idx]);
+        const merged=ledgerSync.merge({table:'transactions',before:entryAtOpen,after:draft},current);
+        if(!merged || idx<0) throw new Error('removed');
+        transactions[idx]=merged;
+        if(merged.debtId){
+          rebuildLinkedPayments();
+          await persistLocalKeys([['debts',debts],['receivables',receivables]]);
+        }
+      }catch(e){
+        showAppToast('This entry changed while it was open. Reopen it to review the latest version before saving.');
+        return;
+      }
       showStamp(type); await saveTransactions(); cancelEdit();
     } else {
       transactions.push({ id:uuid(), type, date, category, account, amount, note, createdAt: new Date().toISOString() });
@@ -2347,7 +2396,7 @@
       let installmentLine = '';
       if(d.type==='emi'){
         const payoff = emiPayoffDate(d);
-        installmentLine = `<div class="debt-row-meta">Installment ${Math.min((d.payments||[]).length, d.tenure)} of ${d.tenure}${(overdue>0 && !isPaidOff) ? ` · <span class="overdue-tag">${overdue} due</span>` : ''}${payoff && !isPaidOff ? ` · ${isReceivable?'Fully received by':'Debt-free'} ${formatMonthYear(payoff)}` : ''}</div>`;
+        installmentLine = `<div class="debt-row-meta">Installment ${paidInstallments(d)} of ${d.tenure}${(overdue>0 && !isPaidOff) ? ` · <span class="overdue-tag">${overdue} due</span>` : ''}${payoff && !isPaidOff ? ` · ${isReceivable?'Fully received by':'Debt-free'} ${formatMonthYear(payoff)}` : ''}</div>`;
       }
       card.innerHTML = `
         <div class="debt-card-top">
@@ -2369,7 +2418,7 @@
         </div>
         ${ isPaidOff ? '' : `
         <div class="log-payment-form" id="lp-form-${d.id}" style="display:none;">
-          <label>Amount<input type="number" class="lp-amount" min="0.01" step="0.01" value="${d.type==='emi' ? d.emiAmount : ''}"></label>
+          <label>Amount<input type="number" class="lp-amount" min="0.01" step="0.01" value="${d.type==='emi' ? (buildEmiSchedule(d).find(row=>!row.paid)?.remainingAmount || '') : ''}"></label>
           <label>Date<input type="date" class="lp-date" value="${toLocalDateStr(new Date())}"></label>
           <label>Account<select class="lp-account">${accounts.map(a=>`<option value="${escapeHtml(a.name)}">${escapeHtml(a.name)}</option>`).join('')}</select></label>
           <div style="display:flex; gap:8px; margin-top:10px;">
@@ -2627,7 +2676,7 @@
     if(!confirm('Delete this savings goal? This only removes the goal tracker — it does not affect any of your transactions.')) return false;
     goals = goals.filter(g=>g.id!==id);
     await saveGoals();
-    if(currentUser) window.trackrSync.syncDeleteGoal(currentUser.id, id);
+
     refreshAll();
     return true;
   }
@@ -2681,16 +2730,16 @@
         <div class="reminder-card-top">
           <div><div class="reminder-name mono-num">${fmt(c.amount)}</div><div class="reminder-meta">${formatHuman(c.date)} · Logged ${timeStr || 'time not recorded'}</div></div>
           <div style="display:flex; gap:4px;">
-            <button class="icon-btn-sm edit-contrib-btn" data-contrib-id="${c.id}" aria-label="Edit contribution">${icon('edit',14)}</button>
-            <button class="icon-btn-sm del-contrib-btn" data-contrib-id="${c.id}" aria-label="Delete contribution">${icon('trash',14)}</button>
+            <button class="icon-btn-sm edit-contrib-btn" data-contrib-id="${escapeHtml(c.id).replace(/"/g,'&quot;')}" aria-label="Edit contribution">${icon('edit',14)}</button>
+            <button class="icon-btn-sm del-contrib-btn" data-contrib-id="${escapeHtml(c.id).replace(/"/g,'&quot;')}" aria-label="Delete contribution">${icon('trash',14)}</button>
           </div>
         </div>
-        <div class="log-payment-form" id="editcontrib-form-${c.id}" style="display:none;">
+        <div class="log-payment-form" id="editcontrib-form-${escapeHtml(c.id).replace(/"/g,'&quot;')}" style="display:none;">
           <label>Amount<input type="number" class="ec-amount" min="0.01" step="0.01" value="${c.amount}"></label>
           <label>Date<input type="date" class="ec-date" value="${c.date}"></label>
           <div style="display:flex; gap:8px; margin-top:10px;">
-            <button type="button" class="btn-pill btn-black ec-save" data-contrib-id="${c.id}">Save</button>
-            <button type="button" class="btn-pill btn-outline ec-cancel" data-contrib-id="${c.id}">Cancel</button>
+            <button type="button" class="btn-pill btn-black ec-save" data-contrib-id="${escapeHtml(c.id).replace(/"/g,'&quot;')}">Save</button>
+            <button type="button" class="btn-pill btn-outline ec-cancel" data-contrib-id="${escapeHtml(c.id).replace(/"/g,'&quot;')}">Cancel</button>
           </div>
         </div>`;
       container.appendChild(row);
@@ -3296,6 +3345,7 @@
         // this first, rather than after uploading the restored data, avoids a brief window
         // where a delete running late could wipe out the very data just restored.)
         if(currentUser){
+          await clearLedgerJournal(currentUser.id);
           if(window.trackrSync.purgeQueuedTables) await window.trackrSync.purgeQueuedTables(['transactions','debts','goals','budgets']);
           const results = await window.trackrSync.deleteAllCloudDataForUser(currentUser.id);
           const failed = Object.keys(results).filter(t=> !results[t]);
@@ -3322,6 +3372,8 @@
         goals = Array.isArray(data.goals) ? data.goals : [];
         accounts = Array.isArray(data.accounts) && data.accounts.length ? data.accounts : defaultAccounts();
         remapRestoredIds({ transactions, debts, receivables, goals });
+        ledgerSync.remember('transactions',transactions);
+        ledgerSync.remember('goals',goals);
         if(!settings.theme) settings.theme = 'light';
         // A backup taken before this feature existed won't have these fields at all, and even one
         // that does references transaction ids/categories from the OLD data just replaced above -
@@ -3353,7 +3405,8 @@
           await window.trackrSync.syncUpsertDebts(currentUser.id, debts);
           await window.trackrSync.syncUpsertReceivables(currentUser.id, receivables);
           await window.trackrSync.syncUpsertTransactions(currentUser.id, transactions);
-          window.trackrSync.syncUpsertGoals(currentUser.id, goals);
+          await window.trackrSync.syncUpsertGoals(currentUser.id, goals);
+          await ledgerSync.flush(currentUser.id);
           window.trackrSync.syncBudgets(currentUser.id, budgets);
           // This screen's own confirm() text (above) promises categories are replaced "in your
           // account" too, same as every other data type here - deleteAllCloudDataForUser above
@@ -3520,9 +3573,9 @@
     schedule.forEach(s=>{
       const row = document.createElement('div'); row.className='schedule-row';
       const statusClass = s.paid ? 'paid' : (s.overdue ? 'overdue' : 'upcoming');
-      const statusLabel = s.paid ? 'Paid' : (s.overdue ? 'Overdue' : 'Upcoming');
+      const statusLabel = s.paid ? 'Paid' : (s.paidAmount ? (s.overdue ? 'Part-paid · overdue' : 'Part-paid') : (s.overdue ? 'Overdue' : 'Upcoming'));
       const timeStr = s.paidAt ? formatTime12h(s.paidAt) : null;
-      const metaLine = s.paid ? `Paid ${formatHuman(s.paidDate)}${timeStr ? ' · '+timeStr : ' · time not recorded'}` : '';
+      const metaLine = s.paid ? `Paid ${formatHuman(s.paidDate)}${timeStr ? ' · '+timeStr : ' · time not recorded'}` : (s.paidAmount ? fmt(s.paidAmount)+' paid · '+fmt(s.remainingAmount)+' remaining' : '');
       row.innerHTML = `
         <div class="schedule-row-top">
           <div class="schedule-row-left">
@@ -4838,6 +4891,13 @@
   async function logOutUser(){
     let retryResult = { stuckOnNetwork: false };
     try{ retryResult = await window.trackrSync.retryPendingWrites(); }catch(e){}
+    if(currentUser){
+      await ledgerSync.flush(currentUser.id);
+      if(ledgerSync.journal(currentUser.id).some(item=>!item.op.review)){
+        alert('This device still has changes waiting to sync. Reconnect and try again before signing out.');
+        return;
+      }
+    }
     let pendingCount = -1;
     try{ pendingCount = await window.trackrSync.getPendingWriteCount(); }catch(e){}
     if(pendingCount !== 0){
@@ -5421,7 +5481,9 @@
     if(cfg.markDeleted) cfg.markDeleted(id, listName);
     const [, list] = cfg.lists().find(([name])=>name===listName) || [];
     if(list){ const idx = list.findIndex(r=>r.id===id); if(idx>-1) list.splice(idx,1); }
-    await cfg.save();
+    if(table==='transactions') await saveTransactions(true);
+    else if(table==='goals') await saveGoals(true);
+    else await cfg.save();
     if(window.trackrSync.clearPermanentlyRejectedRecord) await window.trackrSync.clearPermanentlyRejectedRecord(table, id);
   }
   async function runIntegrityCheck(){
@@ -5455,7 +5517,8 @@
     const unsyncable = currentUser ? await findUnsyncableRecords() : [];
 
     let html = '';
-    if(dupGroups.length===0 && debtMismatches.length===0 && unsyncable.length===0){
+    const reviewItems = currentUser ? ledgerSync.journal(currentUser.id).filter(item=>item.op.review) : [];
+    if(!reviewItems.length && dupGroups.length===0 && debtMismatches.length===0 && unsyncable.length===0){
       html = `<div class="card" style="background:var(--bg); border:1.5px solid var(--credit);">
         <div style="display:flex; align-items:center; gap:8px; color:var(--credit); font-weight:700; font-size:14px;">✓ All clear</div>
         <p class="period-hint" style="margin-top:6px;">Checked ${transactions.length} transaction${transactions.length!==1?'s':''} and ${debts.length} debt${debts.length!==1?'s':''} — no duplicates, mismatches, or unsyncable records found.</p>
@@ -5555,6 +5618,53 @@
       html += `<p class="period-hint" style="margin-top:10px;">Head to History to review and delete any extra entries — that's the safe way to fix these without touching anything else.</p>`;
     }
     results.innerHTML = html;
+    if(currentUser){
+      for(const {op,key} of reviewItems){
+        const card=document.createElement('div');
+        card.className='card';
+        const title=document.createElement('strong');
+        title.textContent=op.table==='goals' ? 'Savings goal change to review' : 'Transaction change to review';
+        const describe=row=>{
+          if(!row) return 'No record';
+          if(op.table==='transactions') return [row.date,row.category,row.account,fmt(row.amount),row.note].filter(Boolean).join(' · ');
+          return [row.name,fmt(goalSaved(row))+' saved',fmt(row.target)+' target',row.note].filter(Boolean).join(' · ');
+        };
+        const details=document.createElement('p');
+        details.textContent=op.reason+' Your proposed change is saved on this device.';
+        const download=document.createElement('button');
+        download.type='button'; download.className='btn-pill btn-outline'; download.textContent='Download change';
+        download.onclick=()=>triggerDownload(JSON.stringify(op,null,2),'trackr-change.json','application/json');
+        const dismiss=document.createElement('button');
+        dismiss.type='button'; dismiss.className='btn-pill btn-outline'; dismiss.textContent='Dismiss saved change';
+        dismiss.onclick=()=>{
+          if(confirm('Discard this device’s saved copy of the conflicting change?')){
+            localStorage.removeItem(key); runIntegrityCheck();
+          }
+        };
+        card.append(title,details);
+        const draft=document.createElement('p');
+        draft.textContent='Your change — '+(op.after ? describe(op.after) : 'Delete record');
+        card.append(draft);
+        if(Object.hasOwn(op,'remote')){
+          const account=document.createElement('p');
+          account.textContent='Account at last check — '+describe(op.remote);
+          const apply=document.createElement('button');
+          apply.type='button'; apply.className='btn-pill btn-black'; apply.textContent='Use my change';
+          apply.onclick=async()=>{
+            if(!confirm('Apply the displayed change to your account?')) return;
+            apply.disabled=true;
+            const after=ledgerSync.merge(op,op.remote,true);
+            ledgerSync.enqueue({user:op.user,table:op.table,id:op.id,before:op.remote,after});
+            localStorage.removeItem(key);
+            await attachUserAndSync(currentUser,true);
+            await runIntegrityCheck();
+          };
+          card.append(account,apply);
+        }
+        card.append(download,dismiss);
+        results.prepend(card);
+      }
+    }
     results.querySelectorAll('.unsyncable-remove-btn').forEach(btn=>{
       btn.addEventListener('click', async ()=>{
         const table = btn.dataset.table, listName = btn.dataset.list, id = btn.dataset.id;
@@ -5862,6 +5972,7 @@
         if(key==='transactions'){
           transactions = e.newValue ? JSON.parse(e.newValue) : [];
           if(!Array.isArray(transactions)) transactions = [];
+          ledgerSync.remember('transactions',transactions);
           refreshAll();
         } else if(key==='debts'){
           debts = e.newValue ? JSON.parse(e.newValue) : [];
@@ -5883,6 +5994,7 @@
         } else if(key==='goals'){
           goals = e.newValue ? JSON.parse(e.newValue) : [];
           if(!Array.isArray(goals)) goals = [];
+          ledgerSync.remember('goals',goals);
           goals.forEach(g=>{ if(!Array.isArray(g.contributions)) g.contributions = []; });
           refreshAll();
         } else if(key==='accounts'){
@@ -6468,7 +6580,34 @@
       // wipes it) has to happen before anything else reads or persists it.
       await resumeInterruptedResetIfAny(currentUser.id);
       await maybeOfferLocalDataMerge(currentUser.id);
-      const cloud = await window.trackrSync.pullCloudData(currentUser.id);
+      await window.trackrSync.retryPendingWrites();
+      await ledgerSync.flush(user.id);
+      const startedAt = ledgerSync.generation;
+      const cloud = await window.trackrSync.pullCloudData(user.id);
+      if(currentUser?.id!==user.id) return;
+      const editedDuringPull=startedAt!==ledgerSync.generation;
+      if(editedDuringPull){
+        // A form saved while the fetch was in flight. Its local state is newer.
+        cloud.transactions=null; cloud.goals=null; cloud.debts=null; cloud.receivables=null;
+      }
+      if(cloud.goals){
+        for(const id of cloud.legacyGoalIds || []){
+          const local = goals.find(g=>g.id===id), remote = cloud.goals.find(g=>g.id===id);
+          if(!local || (!local.note && !local.contributions?.length)) continue;
+          if(ledgerSync.journal(user.id).some(item=>item.op.table==='goals' && item.op.id===id)) continue;
+          const before = ledgerSync.normalize('goals',remote);
+          const after = {...before,note:local.note || '',initialSaved:local.initialSaved || 0,contributions:local.contributions || []};
+          const sameTotal = roundMoney(goalSaved(after))===roundMoney(goalSaved(before));
+          ledgerSync.enqueue({user:user.id,table:'goals',id,before,after,remote:before,review:!sameTotal,
+            reason:sameTotal ? undefined : 'This device has older goal history with a different saved total.'});
+        }
+        cloud.goals=ledgerSync.overlay(user.id,'goals',cloud.goals);
+        ledgerSync.remember('goals',cloud.goals);
+      }
+      if(cloud.transactions){
+        cloud.transactions=ledgerSync.overlay(user.id,'transactions',cloud.transactions);
+        ledgerSync.remember('transactions',cloud.transactions);
+      }
       // pullCloudData leaves a field null ONLY when that table's fetch actually threw (it always
       // returns [] / {} for a genuinely empty-but-successful query) - so this is an unambiguous
       // signal the cloud read failed, as opposed to "there's just no data yet". Previously this
@@ -6589,9 +6728,10 @@
         // in every Supabase project yet; local dismissals stay exactly as they are.
         diagLogPage('page:dismissed-duplicates-pull-failed', cloud.dismissedDuplicatesError);
       }
+      if(cloud.transactions && cloud.debts && cloud.receivables) rebuildLinkedPayments();
       await persistLocalKeys(toPersist);
-      window.trackrSync.retryPendingWrites();
-      if(pullFailed){
+      ledgerSync.flush(user.id).catch(console.error);
+      if(pullFailed && !editedDuringPull){
         // Same standard as the OTP/sync-rejection logging elsewhere - log the ACTUAL reason
         // (which table, what error code/message, whether the device even thought it was online)
         // rather than only ever showing the generic toast with nothing behind it in View Log.
@@ -6757,7 +6897,7 @@
     if(settings.appLockEnabled && settings.appLockPin){ lockApp(); } else { resetAppLockTimer(); }
     resetHideBalancesTimer();
     setInterval(maybeFireDueNotifications, 5*60*1000);
-    window.addEventListener('online', ()=>{ if(currentUser) window.trackrSync.retryPendingWrites(); });
+    window.addEventListener('online', ()=>{ if(currentUser) attachUserAndSync(currentUser,true); });
   }
 
   async function init(){

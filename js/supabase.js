@@ -7,14 +7,7 @@
        accounts:     id (text, not uuid — local ids are plain strings like "acc_cash"),
                      user_id, name, created_at
      Debts and receivables share the "debts" table, split by direction.
-     There's no payments/contributions storage in this schema — see the notes
-     on fromDebtRow/toGoalRow below for how those are handled.
-     Wallets/accounts sync requires an `accounts` table + RLS policy to actually exist in the
-     real Supabase project — this code assumes it, but can't create or verify it from here (no
-     real network access). See the migration SQL in this round's PR description. Until that
-     table exists, every account upsert/delete just queues and retries harmlessly via the same
-     pending-write mechanism already used for any offline/unreachable write — reminders/
-     recurring/categories/settings remain genuinely local-only by design, unrelated to this. */
+   Debt payments are linked transactions. Goal contribution history and notes live on goals. */
 
   // Captured before createClient() below, which asynchronously parses and strips
   // this same hash to auto-establish a session (detectSessionInUrl, on by default) —
@@ -78,27 +71,16 @@
     };
   }
   function toGoalRow(g, userId){
-    // No contributions column — only a single running total is stored, so we
-    // send the computed current total (initialSaved + all contributions),
-    // not just initialSaved. goalSaved() comes from money-math.js.
-    return {
-      id: g.id, user_id: userId, name: g.name,
-      target_amount: g.target, saved_amount: goalSaved(g),
-      deadline: g.targetDate || null
-    };
+    return { id:g.id, user_id:userId, name:g.name, target_amount:g.target,
+      saved_amount:roundMoney(goalSaved(g)), deadline:g.targetDate || null,
+      note:g.note || '', contributions:g.contributions || [] };
   }
-  // Contribution-by-contribution history can't be recovered from a single
-  // saved_amount column, so a pulled goal starts a fresh local baseline:
-  // initialSaved = the cloud total, contributions = []. The running total is
-  // still correct going forward; only the itemized history doesn't carry
-  // across devices. (Flagged to the user — would need a goal_id column on
-  // transactions, mirroring debt_id, to do better.)
   function fromGoalRow(r){
-    return {
-      id: r.id, name: r.name, target: r.target_amount,
-      initialSaved: r.saved_amount || 0, targetDate: r.deadline || null,
-      note: '', contributions: []
-    };
+    const contributions = r.contributions || [];
+    const contributed = contributions.reduce((sum,c)=>sum+Number(c.amount),0);
+    return { id:r.id, name:r.name, target:r.target_amount,
+      initialSaved:roundMoney(Number(r.saved_amount || 0)-contributed), targetDate:r.deadline || null,
+      note:r.note || '', contributions };
   }
   // No created_at sent - local accounts never tracked one (unlike transactions, which fall back
   // to `new Date().toISOString()` for exactly this reason), so this is omitted entirely rather
@@ -397,6 +379,11 @@
             continue;
           }
           const queuedAt = entry.queuedAt || Date.now();
+          if(table==='transactions' || table==='goals'){
+            await runOp({kind:'delete',table,match:entry.match});
+            await clearPermanentlyRejectedDelete(table, entry.matchKey);
+            continue;
+          }
           let selectQ = supabaseClient.from(table).select('created_at');
           Object.keys(entry.match).forEach(k=> selectQ = selectQ.eq(k, entry.match[k]));
           const { data: existingRows } = await selectQ;
@@ -530,6 +517,22 @@
   // saveBudgets, etc.) already calls syncUpsertX()/syncDeleteX() without awaiting or inspecting a
   // return value, so returning a real object here instead of undefined changes nothing for them.
   async function runOp(op){
+    // Old installations queued whole collections with no original version.
+    // Carry them forward as insert-only attempts. Existing differences are
+    // retained for review, never blindly replayed over newer account data.
+    if(op.table==='transactions' || op.table==='goals'){
+      if(op.kind==='delete'){
+        ledgerSync.enqueue({user:op.match.user_id,table:op.table,id:op.match.id,
+          before:null,after:null,review:true,reason:'An older app queued this deletion. Review the current entry before deleting it.'});
+      }else{
+        const decode = op.table==='transactions' ? fromTransactionRow : fromGoalRow;
+        for(const row of op.rows){
+          ledgerSync.enqueue({user:row.user_id,table:op.table,id:row.id,before:null,legacy:!!op.legacy,after:ledgerSync.normalize(op.table,decode(row))});
+        }
+      }
+      return {ok:true};
+    }
+
     if(op.kind==='upsert'){
       // accounts' id alone used to be the primary key - every user's default wallets
       // (acc_cash/acc_bank/acc_card, seeded with the same fixed ids for everyone) collided with
@@ -594,6 +597,7 @@
     }
   }
   async function syncOrQueue(op){
+    if(op.table==='transactions' || op.table==='goals') return runOp(op);
     if(!navigator.onLine){ await queuePendingWrite(op); return { ok:false, queued:true }; }
     try{ return await runOp(op); }
     catch(e){ await queuePendingWrite(op); return { ok:false, queued:true }; }
@@ -613,8 +617,10 @@
     if(!navigator.onLine) return { ok:false, skipped:true };
     let row, conflictCol, recordKey;
     if(table==='accounts'){ row = toAccountRow(localRow, userId); conflictCol = 'user_id,id'; recordKey = localRow.id; }
-    else if(table==='transactions'){ row = toTransactionRow(localRow, userId); conflictCol = 'id'; recordKey = localRow.id; }
-    else if(table==='goals'){ row = toGoalRow(localRow, userId); conflictCol = 'id'; recordKey = localRow.id; }
+    else if(table==='transactions' || table==='goals'){
+      ledgerSync.enqueue({user:userId,table,id:localRow.id,before:null,after:ledgerSync.normalize(table,localRow)});
+      return {ok:true};
+    }
     else if(table==='debts'){ row = toDebtRow(localRow, userId, listName==='receivables'); conflictCol = 'id'; recordKey = localRow.id; }
     else if(table==='dismissed_duplicates'){ row = toDismissedDuplicateRow(userId, localRow); conflictCol = 'user_id,group_key'; recordKey = localRow; }
     // localRow carries position/color directly (the caller merges them in from categoryMeta
@@ -667,7 +673,7 @@
         if(!navigator.onLine){ stuckOnNetwork = true; break; }
         const op = pendingQueue[0];
         try{
-          await runOp(op);
+          await runOp({...op,legacy:true});
           pendingQueue.shift();
           await savePendingQueue();
         }catch(e){
@@ -752,15 +758,23 @@
 
   /* ---------- Pull cloud data (source of truth when online) ---------- */
   async function pullTable(table, userId){
-    const { data, error } = await supabaseClient.from(table).select('*').eq('user_id', userId);
-    if(!error) return data || [];
-    if(error.code===JWT_CLOCK_SKEW_CODE){
-      await refreshSessionOnce();
-      const retry = await supabaseClient.from(table).select('*').eq('user_id', userId);
-      if(!retry.error) return retry.data || [];
-      throw retry.error;
+    const order = table==='dismissed_duplicates' ? 'group_key' : (table==='categories' ? 'name' : 'id');
+    const rows = [];
+    const limit = 500;
+    for(let offset=0;;){
+      const page = ()=>{
+        let q = supabaseClient.from(table).select('*').eq('user_id',userId).order(order);
+        if(table==='categories') q=q.order('type');
+        return q.range(offset,offset+limit-1);
+      };
+      let result = await page();
+      if(result.error?.code===JWT_CLOCK_SKEW_CODE){ await refreshSessionOnce(); result=await page(); }
+      if(result.error) throw result.error;
+      if(!result.data.length) return rows;
+      rows.push(...result.data);
+      offset += result.data.length;
+      if(result.data.length < limit) return rows;
     }
-    throw error;
   }
   async function pullCloudData(userId){
     const result = { transactions:null, debts:null, receivables:null, goals:null, budgets:null, accounts:null, error:null, accountsError:null, dismissedDuplicates:null, dismissedDuplicatesError:null, categories:null, categoriesError:null, categoryMeta:null };
@@ -837,6 +851,7 @@
       result.debts = debts;
       result.receivables = receivables;
       result.goals = goalRows.map(fromGoalRow);
+      result.legacyGoalIds = goalRows.filter(row=>row.contributions===null).map(row=>row.id);
       const budgetsObj = {};
       budgetRows.forEach(r=>{ budgetsObj[r.category] = r.monthly_limit; });
       result.budgets = budgetsObj;

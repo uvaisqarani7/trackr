@@ -3,15 +3,18 @@
 // CACHE_NAME never changing between deploys is why updates used to go
 // unnoticed forever (the activate handler's old-cache cleanup had nothing to
 // clean, since the "old" and "new" cache name were identical).
-const SW_VERSION = 'v74';
+const SW_VERSION = 'v75';
 const CACHE_NAME = 'trackr-' + SW_VERSION;
-const ASSETS = ['./', './index.html', './css/styles.css', './js/app.js', './manifest.json', './icon-192.png', './icon-512.png'];
+const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
+const ASSETS = ['./', './index.html', './css/styles.css', './js/app.js', './js/money-math.js', './js/storage.js', './js/supabase.js', './js/ledger-sync.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 // Last-resort response for a navigation when neither the network nor the cache has anything -
 // e.g. installed to the home screen and opened before the very first precache ever completed.
 // Without this, a fetch handler that resolves to `undefined` (a cache miss with no fallback) is
 // treated by the browser as a hard network error - the raw, unbranded "This site can't be
 // reached" page, which is exactly what was being reported for a fresh install opened offline.
+ASSETS.push(new Request(AUTH_SDK,{mode:'cors',credentials:'omit'}));
+
 const OFFLINE_FALLBACK_HTML = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trackr</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f4f6fb;color:#1a2233;text-align:center;padding:24px;box-sizing:border-box;}div{max-width:320px;}h2{margin:0 0 8px;}p{margin:0;color:#5b6478;font-size:14px;line-height:1.5;}</style></head><body><div><h2>Trackr needs a connection</h2><p>This device isn\'t online yet, so Trackr couldn\'t finish loading. Connect to the internet and reopen the app.</p></div></body></html>';
 
 // ---------- Diagnostic log ----------
@@ -99,6 +102,18 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Auth must also boot on a previously installed device reopened offline.
+  // Only this exact public script is cached. API requests pass through.
+  if(event.request.url === AUTH_SDK){
+    event.respondWith(caches.open(CACHE_NAME).then(async cache=>{
+      const hit = await cache.match(AUTH_SDK);
+      if(hit) return hit;
+      const response = await fetch(AUTH_SDK,{mode:'cors',credentials:'omit'});
+      if(response.ok) await cache.put(AUTH_SDK,response.clone());
+      return response;
+    }));
+    return;
+  }
   // Cross-origin requests (Supabase's REST API, the CDN-hosted supabase-js bundle) must never
   // reach the logic below - it exists purely to serve THIS APP'S OWN shell/assets, and its
   // network-failure branch unconditionally falls back to cached index.html or the synthetic
