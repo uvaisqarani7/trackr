@@ -1008,7 +1008,13 @@
   }
 
   function renderTabUI(tabName){
-    document.querySelectorAll('.tab-btn').forEach(b=> b.classList.toggle('active', b.dataset.tab===tabName));
+    const destination = document.getElementById('view-'+tabName);
+    if (!destination.classList.contains('active')) document.querySelector('.views').scrollTop = 0;
+    document.querySelectorAll('.tab-btn').forEach(button => {
+      button.classList.toggle('active', button.dataset.tab === tabName);
+      if (button.dataset.tab === tabName) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
     document.querySelectorAll('.view').forEach(v=> v.classList.remove('active'));
     document.getElementById('view-'+tabName).classList.add('active');
     const titles = { home:'Home', insights:'Insights', add:'Add Entry', reports:'Reports', more:'More' };
@@ -1056,7 +1062,7 @@
     const segments = top.map(e=>({ name:e.cat, amt:e.amt, pct: e.amt/total*100, color: categoryColor(e.cat) }));
     if(rest.length>0){
       const restAmt = rest.reduce((s,e)=>s+e.amt,0);
-      segments.push({ name:'Other', amt:restAmt, pct: restAmt/total*100, color:'#94A3B8' });
+      segments.push({ name:'Other', grouped:true, amt:restAmt, pct: restAmt/total*100, color:'#94A3B8' });
     }
     return { segments, total };
   }
@@ -1110,19 +1116,19 @@
     const expenseTx = transactions.filter(t=>t.type==='expense' && t.date>=start && t.date<=end);
     const { segments, total } = buildRingSegments(expenseTx);
     const onSliceClick = (seg)=>{
-      const matchingTx = seg.name==='Other'
+      const matchingTx = seg.grouped
         ? expenseTx.filter(t=> !segments.slice(0,-1).some(s=>s.name===t.category))
         : expenseTx.filter(t=> t.category===seg.name);
       openCategoryDetail(seg.name, `${fmt(seg.amt)} this ${label.toLowerCase()}`, matchingTx);
     };
-    renderRing('ring-wrap', segments, `Spent this ${label}`, fmt(total), segments.length ? onSliceClick : null);
+    window.trackrOverview.spending(segments, total, fmt, onSliceClick);
     renderRing('insights-ring-wrap', segments, `Spent this ${label}`, fmt(total), segments.length ? onSliceClick : null);
-    // Desktop-only side panel next to Home's own ring (see .ring-with-breakdown in styles.css) -
-    // harmless to always populate even though it's hidden on mobile via CSS, same as how
-    // renderRing above already renders into both ring-wraps unconditionally.
     renderBreakdownList('insights-breakdown-list', expenseTx, total);
-    renderBreakdownList('home-breakdown-list', expenseTx, total);
-    document.querySelectorAll('.ring-period-btn[data-range]').forEach(b=> b.classList.toggle('active', b.dataset.range===ringRange));
+    document.querySelectorAll('.ring-period-btn[data-range]').forEach(button => {
+      const active = button.dataset.range === ringRange;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
   }
   function renderBreakdownList(containerId, expenseTx, total){
     const container = document.getElementById(containerId);
@@ -1445,15 +1451,14 @@
     const today = toLocalDateStr(new Date()); const monthPrefix = today.slice(0,7);
     const monthTx = transactions.filter(t=>t.date.startsWith(monthPrefix));
     const monthIncome = sumByType(monthTx,'income'); const monthExpense = sumByType(monthTx,'expense');
-    const creditedLabel = monthIncome>0 ? `${fmt(monthIncome)} credited` : 'Nothing credited yet';
-    const creditedEl = document.getElementById('home-month-income-label');
-    setText('home-month-income-label', (masked && monthIncome>0) ? `${maskAmount(fmt(monthIncome))} credited` : creditedLabel);
-    creditedEl.classList.toggle('masked-amount', masked && monthIncome>0);
-    const pct = monthIncome>0 ? Math.min(100, monthExpense/monthIncome*100) : (monthExpense>0?100:0);
-    const fill = document.getElementById('home-progress-fill');
-    fill.style.width = pct+'%';
-    fill.style.background = pct>=100 ? 'var(--debit)' : (pct>=80 ? 'var(--gold)' : 'var(--binder)');
-    setText('home-progress-spent', `Spent ${fmt(monthExpense)}`);
+    setText('home-month-income-label', masked ? maskAmount(fmt(monthIncome)) : fmt(monthIncome));
+    setText('home-progress-spent', masked ? maskAmount(fmt(monthExpense)) : fmt(monthExpense));
+    window.trackrOverview.balance(transactions, masked, fmt);
+  }
+  function renderFocusGoal(){
+    const active = goals.find(goal => goalRemaining(goal) > 0.004);
+    const goal = active || goals[0];
+    window.trackrOverview.focusGoal(goal, goal ? goalSaved(goal) : 0, goal ? goalRemaining(goal) : 0, fmt);
   }
   function renderNetWorth(){
     const row = document.getElementById('networth-row'); if(!row) return;
@@ -1472,7 +1477,7 @@
   }
   function renderHomeActivity(){
     const container = document.getElementById('home-activity-list'); container.innerHTML='';
-    const list = [...transactions].sort((a,b)=> b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0,8);
+    const list = [...transactions].sort((a,b)=> b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0,4);
     if(list.length===0){ container.innerHTML = '<p class="empty-note">No entries yet. Add your first one.</p>'; return; }
     const today = toLocalDateStr(new Date());
     const yest = toLocalDateStr(new Date(Date.now()-86400000));
@@ -1483,30 +1488,15 @@
         const h = document.createElement('div'); h.className='activity-group-label'; h.textContent=group; container.appendChild(h);
         lastGroup = group;
       }
-      container.appendChild(buildActivityRow(t, false, false));
-    });
-  }
-  function renderHomeCatGrid(){
-    const container = document.getElementById('home-cat-grid'); container.innerHTML='';
-    const today = toLocalDateStr(new Date()); const monthPrefix = today.slice(0,7);
-    const monthExpense = transactions.filter(t=>t.type==='expense' && t.date.startsWith(monthPrefix));
-    const map={}; monthExpense.forEach(t=> map[t.category]=(map[t.category]||0)+t.amount);
-    const total = Object.values(map).reduce((a,b)=>a+b,0);
-    const top = Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,4);
-    if(top.length===0){ container.innerHTML = '<p class="empty-note">No spending logged this month yet.</p>'; return; }
-    top.forEach(([cat,amt])=>{
-      const pct = total ? Math.round(amt/total*100) : 0;
-      const color = categoryColor(cat);
-      const cell = document.createElement('div'); cell.className='cat-grid-cell clickable-row';
-      cell.innerHTML = `<div class="cat-grid-top"><span class="cat-amt mono-num">${fmt(amt)}</span><span class="cat-pct" style="background:${color}1a; color:${color};">${pct}%</span></div><div class="cat-grid-name">${escapeHtml(cat)}</div><span class="cat-badge sm" style="${catBadgeStyle(cat, color)}">${categoryInitial(cat)}</span>`;
-      cell.addEventListener('click', ()=>{
-        const catTx = monthExpense.filter(t=>t.category===cat);
-        openCategoryDetail(cat, `${fmt(amt)} this month`, catTx);
+      const row = buildActivityRow(t, false, false);
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
+      row.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); row.click(); }
       });
-      container.appendChild(cell);
+      container.appendChild(row);
     });
   }
-
   let appToastTimer = null;
   // Docks a fixed toast/banner just above whatever's pinned to the very bottom of the viewport
   // (the bottom-nav on mobile), or a flat margin from the viewport bottom where there's no
@@ -1725,6 +1715,10 @@
     const list = document.getElementById('upcoming-cashflow-list');
     if(!card || !list) return;
     const items = computeUpcomingCashFlow();
+    window.trackrOverview.upcoming(items, fmt, openUpcomingItemDetail);
+    const schedule = document.getElementById('home-schedule');
+    schedule.dataset.hasItems = String(items.length > 0);
+    schedule.firstChild.textContent = items.length ? 'View schedule ' : 'Manage reminders ';
     if(items.length===0){ card.style.display='none'; return; }
     card.style.display='block';
     setText('upcoming-cashflow-total', fmt(items.reduce((s,i)=>s+i.amount,0)));
@@ -4313,7 +4307,7 @@
     renderNetWorth();
     renderAllRings();
     renderHomeActivity();
-    renderHomeCatGrid();
+    renderFocusGoal();
     renderAccountsHome();
     renderAccountsList();
     renderInsightBanner();
@@ -6151,7 +6145,7 @@
     // this to every .link-btn indiscriminately meant clicking any of those also ran
     // goToMoreSub(undefined, undefined), which threw inside renderTabUI (getElementById('view-undefined')
     // is null) after already stripping .active off every view section as a side effect.
-    document.querySelectorAll('.link-btn[data-tab]').forEach(btn=>{
+    document.querySelectorAll('.link-btn[data-tab], .panel-link[data-tab]').forEach(btn=>{
       btn.addEventListener('click', ()=>{ goToMoreSub(btn.dataset.tab, btn.dataset.sub); });
     });
     document.querySelectorAll('.more-row').forEach(btn=> btn.addEventListener('click', ()=> showMoreSub(btn.dataset.sub)));
@@ -6384,6 +6378,29 @@
     document.getElementById('debt-tenure').addEventListener('input', updateEmiTotalPreview);
     document.getElementById('add-debt-form').addEventListener('submit', handleAddDebt);
 
+    document.getElementById('focus-action').addEventListener('click', event => {
+      const {mode, goal} = event.currentTarget.dataset;
+      goToMoreSub('more', 'goals');
+      if (mode === 'view') { openGoalDetail(goal); return; }
+      if (mode === 'create') {
+        document.getElementById('show-add-goal-btn').click();
+        document.getElementById('goal-name').focus();
+        return;
+      }
+      const form = document.getElementById('contrib-form-' + goal);
+      if (form) {
+        form.style.display = 'block';
+        form.querySelector('.contrib-amount').focus();
+      }
+    });
+    document.getElementById('home-schedule').addEventListener('click', event => {
+      if (event.currentTarget.dataset.hasItems === 'true') {
+        switchTab('insights');
+        document.getElementById('upcoming-cashflow-card').scrollIntoView({block: 'start'});
+      } else {
+        goToMoreSub('more', 'reminders');
+      }
+    });
     document.getElementById('qa-money-in').addEventListener('click', ()=> goToAdd('income'));
     document.getElementById('qa-money-out').addEventListener('click', ()=> goToAdd('expense'));
 

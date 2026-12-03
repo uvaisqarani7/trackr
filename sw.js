@@ -3,10 +3,10 @@
 // CACHE_NAME never changing between deploys is why updates used to go
 // unnoticed forever (the activate handler's old-cache cleanup had nothing to
 // clean, since the "old" and "new" cache name were identical).
-const SW_VERSION = 'v75';
+const SW_VERSION = 'v76';
 const CACHE_NAME = 'trackr-' + SW_VERSION;
 const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
-const ASSETS = ['./', './index.html', './css/styles.css', './js/app.js', './js/money-math.js', './js/storage.js', './js/supabase.js', './js/ledger-sync.js', './manifest.json', './icon-192.png', './icon-512.png'];
+const ASSETS = ['./', './index.html', './css/styles.css', './css/ember.css', './js/overview.js', './js/app.js', './js/money-math.js', './js/storage.js', './js/supabase.js', './js/ledger-sync.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 // Last-resort response for a navigation when neither the network nor the cache has anything -
 // e.g. installed to the home screen and opened before the very first precache ever completed.
