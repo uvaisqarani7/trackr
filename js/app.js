@@ -647,25 +647,11 @@
     if(!categories || !Array.isArray(categories.income) || !Array.isArray(categories.expense)) categories = defaultCategories();
     if(!settings || typeof settings !== 'object') settings = { currency:'₹' };
     if(!settings.currency) settings.currency = '₹';
-    if(!settings.theme) settings.theme = 'light';
-    // Purply was retired and replaced by Webline in the same picker slot. applyTheme() also
-    // redirects a live "purply" value to "light" in memory (belt-and-braces for any call site that
-    // still hands it a stale value, e.g. restoring an old backup file), but that redirect alone
-    // never touches what's on disk - every future load would silently re-derive "light" from
-    // "purply" forever without this ever being visible as a real, inspectable settings value. Runs
-    // right here, synchronously, before applyTheme() is ever called for the first time this load
-    // (see startAppForUser()/init() below) - as early as this app's architecture ever applies a
-    // theme, i.e. before the very first Webline/Purply-relevant paint, not merely "eventually".
-    // saveSettings() is local-storage-only (no cloud sync - theme is explicitly per-device), so
-    // this is safe to persist unconditionally, signed in or not.
-    if(settings.theme==='purply'){ settings.theme = 'light'; await saveSettings(); }
-    // Webline (the pixel-console theme) was retired in turn and replaced by Black in the same
-    // picker slot - same one-time-redirect mechanism as the purply migration directly above, run
-    // right here for the same reason: before applyTheme() is ever called for the first time this
-    // load, so a device with "webline" already saved never renders unstyled or flashes stale
-    // Webline chrome before landing on Black, and the persisted value is corrected on disk (not
-    // just redirected in memory) so this redirect only ever needs to run once per device.
-    if(settings.theme==='webline'){ settings.theme = 'black'; await saveSettings(); }
+    const appearance = normalizeTheme(settings.theme);
+    if (settings.theme !== appearance) {
+      settings.theme = appearance;
+      await saveSettings();
+    }
     // Dismissal state for notification items the user has already reviewed - device-local, same
     // as every other entry in settings (theme, hideBalances, etc.), not synced to the cloud.
     // That's a deliberate call, not an oversight: these are purely "have I already looked at this
@@ -1017,7 +1003,11 @@
     });
     document.querySelectorAll('.view').forEach(v=> v.classList.remove('active'));
     document.getElementById('view-'+tabName).classList.add('active');
-    const titles = { home:'Home', insights:'Insights', add:'Add Entry', reports:'Reports', more:'More' };
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const profileName = currentUser?.user_metadata?.full_name;
+    const firstName = typeof profileName === 'string' ? profileName.trim().split(/\s+/)[0] : '';
+    const titles = { home: firstName ? greeting + ', ' + firstName : greeting, insights:'Insights', add:'Add Entry', reports:'Reports', more:'More' };
     setText('page-title', titles[tabName] || '');
   }
   function pushNavState(tabName, sub){
@@ -1077,9 +1067,7 @@
     function pt(angleDeg, radius){ return [cx+radius*Math.cos(toRad(angleDeg)), cy+radius*Math.sin(toRad(angleDeg))]; }
 
     let svg = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">`;
-    const themeNow = document.body.getAttribute('data-theme');
-    const trackColor = themeNow==='dark' ? '#232C42' : (themeNow==='crimson' ? '#17151B' : (themeNow==='black' ? '#1C1C1C' : '#E2E8F0'));
-    svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${trackColor}" stroke-width="${strokeW}"/>`;
+    svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${strokeW}"/>`;
     let cursor = 0; const labels = []; let hitAreas = '';
     segments.forEach((seg,i)=>{
       const sweep = (seg.pct/100)*availableDeg;
@@ -1441,7 +1429,13 @@
   function renderHomeBalance(){
     const netBalance = sumByType(transactions,'income') - sumByType(transactions,'expense');
     const masked = !!(settings.hideBalances && !balancesRevealed);
-    setText('home-balance', masked ? maskAmount(fmt(netBalance)) : fmt(netBalance));
+    const amountElement = document.getElementById('home-balance');
+    const nextAmount = masked ? maskAmount(fmt(netBalance)) : fmt(netBalance);
+    if (amountElement.textContent !== nextAmount && !masked && amountElement.animate &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      amountElement.animate([{opacity: .7, transform: 'translateY(3px)'}, {opacity: 1, transform: 'none'}], {duration: 200});
+    }
+    amountElement.textContent = nextAmount;
     // Every call here is a confirmed-ready render (this only ever runs once real local/cloud data
     // is in memory) - clearing the skeleton placeholder is safe and idempotent every time.
     document.getElementById('home-balance').classList.remove('skeleton');
@@ -1453,6 +1447,10 @@
     const monthIncome = sumByType(monthTx,'income'); const monthExpense = sumByType(monthTx,'expense');
     setText('home-month-income-label', masked ? maskAmount(fmt(monthIncome)) : fmt(monthIncome));
     setText('home-progress-spent', masked ? maskAmount(fmt(monthExpense)) : fmt(monthExpense));
+    const usage = monthIncome > 0 ? Math.round(monthExpense / monthIncome * 100) : null;
+    setText('month-usage-label', masked ? 'Hidden' : usage === null ? 'No income recorded' : usage + '%');
+    document.getElementById('month-usage-bar').style.width = (masked || usage === null ? 0 : Math.min(100, usage)) + '%';
+    setText('month-entry-count', String(monthTx.length));
     window.trackrOverview.balance(transactions, masked, fmt);
   }
   function renderFocusGoal(){
@@ -1498,31 +1496,11 @@
     });
   }
   let appToastTimer = null;
-  // Docks a fixed toast/banner just above whatever's pinned to the very bottom of the viewport
-  // (the bottom-nav on mobile), or a flat margin from the viewport bottom where there's no
-  // bottom-nav (desktop, which uses the .spine sidebar instead). This replaced an earlier
-  // top-anchored-plus-reserved-space approach: pushing the scrollable content down only ever
-  // affects whatever's at the very TOP of that content, so if the page was scrolled elsewhere,
-  // the toast still sat directly over whatever was currently there - confirmed directly by
-  // reproducing it (overlapped the Restore Backup/Reset Everything buttons on a scrolled More
-  // page). The zone just above the bottom-nav never has scrollable page content in it regardless
-  // of scroll position, so anchoring here removes the whole class of bug instead of re-tuning the
-  // same broken model. Re-measured every time something is shown, so a mobile<->desktop resize or
-  // the bottom-nav's own height changing in between is picked up automatically.
-  function positionAboveBottomNav(el, margin){
-    const nav = document.querySelector('.bottom-nav');
-    const navVisible = nav && getComputedStyle(nav).display !== 'none';
-    // window.innerHeight is the layout viewport, which on iOS Safari can be taller than what's
-    // actually on screen while the address bar is showing (the same gap min-height:100vh used to
-    // fall into - see the html,body/body rules in styles.css). visualViewport.height tracks the
-    // ACTUALLY-visible area live as the toolbar shows/hides/the keyboard opens, so anchoring
-    // against it (falling back to innerHeight where visualViewport isn't available) keeps this
-    // glued to the real screen edge instead of a sometimes-larger layout viewport's edge.
-    const viewportBottom = window.visualViewport
-      ? window.visualViewport.height + window.visualViewport.offsetTop
-      : window.innerHeight;
-    const bottomOffset = navVisible ? (viewportBottom - nav.getBoundingClientRect().top + margin) : margin;
-    el.style.bottom = Math.round(bottomOffset) + 'px';
+  function positionAtViewportBottom(el, margin) {
+    // Floating actions sit in the visible viewport. The navigation now lives at the top on phones.
+    const viewport = window.visualViewport;
+    const keyboardInset = viewport ? Math.max(0, innerHeight - viewport.height - viewport.offsetTop) : 0;
+    el.style.bottom = 'calc(' + (Math.round(keyboardInset) + margin) + 'px + env(safe-area-inset-bottom))';
   }
   // Bottom-anchoring alone isn't quite enough either, at one specific edge: if the page is
   // scrolled all the way to its own true end, the LAST bit of real content can already sit close
@@ -1570,7 +1548,7 @@
   function showAppToast(message, type){
     const el = document.getElementById('app-toast');
     document.getElementById('app-toast-msg').textContent = message;
-    positionAboveBottomNav(el, 14);
+    positionAtViewportBottom(el, 14);
     el.classList.toggle('info', type==='info');
     el.classList.add('show');
     // Measured after the message text is set, since a longer message can wrap to a second line
@@ -1660,26 +1638,18 @@
     const canvas = document.getElementById('chart-week-trend');
     if(charts.weekTrend) charts.weekTrend.destroy();
     if(window.Chart){
-      const themeNow2 = document.body.getAttribute('data-theme');
-      const isDark = themeNow2==='dark';
-      const isCrimson = themeNow2==='crimson';
-      const isBlack = themeNow2==='black';
-      const gridColor = isDark ? '#232C42' : (isCrimson ? '#17151B' : (isBlack ? '#2A2A2A' : '#E2E8F0'));
-      const tickColor = isDark ? '#8B95AC' : (isCrimson ? '#9A97A0' : (isBlack ? '#A0A0A0' : '#64748B'));
-      // Chart.js needs a resolved colour string, not a live var() reference, so Black reads the
-      // ACTUAL computed --credit/--debit off the body element rather than holding its own copy
-      // of the hex - the single source of truth for both is css/styles.css's body[data-theme=
-      // "black"] block; changing those two lines is now enough to re-colour this chart too,
-      // nothing here needs editing. Light/Dark/Crimson keep their own literal hex, unchanged.
-      const creditColor = isCrimson ? '#3DDC84' : (isBlack ? getComputedStyle(document.body).getPropertyValue('--credit').trim() : '#16A34A');
-      const debitColor = isCrimson ? '#FF7A59' : (isBlack ? getComputedStyle(document.body).getPropertyValue('--debit').trim() : '#DC2626');
+      const palette = getComputedStyle(document.body);
+      const gridColor = palette.getPropertyValue('--line').trim();
+      const tickColor = palette.getPropertyValue('--ink-soft').trim();
+      const creditColor = palette.getPropertyValue('--credit').trim();
+      const debitColor = palette.getPropertyValue('--debit').trim();
       charts.weekTrend = new Chart(canvas.getContext('2d'), {
         type:'bar',
         data:{ labels, datasets:[
           { label:'Credit', data:incomeData, backgroundColor:creditColor, borderRadius:4 },
           { label:'Debit', data:expenseData, backgroundColor:debitColor, borderRadius:4 }
         ]},
-        options:{ responsive:true, plugins:{ legend:{ position:'bottom', labels:{ font:{family:'Inter', size:11, weight:600}, color:tickColor } } }, scales:{ y:{ beginAtZero:true, grid:{ color:gridColor }, ticks:{ color:tickColor } }, x:{ grid:{ display:false }, ticks:{ color:tickColor } } } }
+        options:{ responsive:true, plugins:{ legend:{ position:'bottom', labels:{ font:{family:'Outfit', size:11, weight:600}, color:tickColor } } }, scales:{ y:{ beginAtZero:true, grid:{ color:gridColor }, ticks:{ color:tickColor } }, x:{ grid:{ display:false }, ticks:{ color:tickColor } } } }
       });
     }
   }
@@ -3368,7 +3338,7 @@
         remapRestoredIds({ transactions, debts, receivables, goals });
         ledgerSync.remember('transactions',transactions);
         ledgerSync.remember('goals',goals);
-        if(!settings.theme) settings.theme = 'light';
+        settings.theme = normalizeTheme(settings.theme);
         // A backup taken before this feature existed won't have these fields at all, and even one
         // that does references transaction ids/categories from the OLD data just replaced above -
         // dismissal state describing data that no longer exists (or, worse, the same id
@@ -4381,37 +4351,46 @@
     renderDesktopExtras();
   }
 
-  function applyTheme(theme){
-    if(theme==='sunset' || theme==='mounty' || theme==='reddy') theme = 'crimson';
-    // Sun Light was removed entirely and replaced by Purply, which occupies the same light-theme
-    // picker slot - a device with "sunlight" already saved (from before this round) redirects to
-    // "purply" every time, same mechanism as the sunset/mounty/reddy -> crimson migration above.
-    if(theme==='sunlight') theme = 'purply';
-    // Purply itself was later retired and replaced by Webline in the same picker slot - a device
-    // with "purply" already saved redirects to "light" (purply was a light theme, the closest
-    // match of the three survivors), same one-time-redirect mechanism as both migrations above.
-    // This alone only fixes the in-memory value for THIS call; see loadData() for the persisted,
-    // before-first-paint half of this migration, which is what stops a purply device from ever
-    // re-derailing through this same redirect on every subsequent load.
-    if(theme==='purply') theme = 'light';
-    // Webline (the pixel-console theme, v48-v50) was retired in turn and replaced by Black in the
-    // same picker slot - a device with "webline" already saved redirects to "black" (both are
-    // dark themes, the closest match), same one-time-redirect mechanism as every migration above.
-    // Unlike Webline, Black is a plain CSS palette with no lazy-loaded module/stylesheet and no
-    // mount()/unmount() side effects to reverse - there is deliberately no "deactivateBlack()" or
-    // "activateBlack()" here, just the data-theme attribute below, same as Light/Dark/Crimson.
-    if(theme==='webline') theme = 'black';
-    document.body.setAttribute('data-theme', theme);
-    // Mirrored onto <html> too, not just <body> - see the html{background} rule in styles.css:
-    // a CSS custom property redefined on body[data-theme=X] only cascades to body's own
-    // descendants, never to html (body's ANCESTOR, which doesn't inherit from what's below it).
-    // Without this, any real horizontal overflow anywhere in the app - a native control
-    // rendering wider than its flex container on a specific mobile browser, the kind of bug
-    // that's recurred multiple times in this project - shows the WRONG (or no) background in the
-    // exposed strip regardless of which fix closes the overflow itself this time.
-    document.documentElement.setAttribute('data-theme', theme);
-    const buttons = document.querySelectorAll('#theme-select [data-theme-choice]');
-    buttons.forEach(b=> b.classList.toggle('active', b.getAttribute('data-theme-choice')===theme));
+  function normalizeTheme(theme) {
+    const darkPresets = ['dark', 'crimson', 'black', 'webline', 'sunset', 'mounty', 'reddy'];
+    return darkPresets.includes(theme) ? 'dark' : 'light';
+  }
+
+  function applyTheme(preference) {
+    const theme = normalizeTheme(preference);
+    document.documentElement.dataset.theme = document.body.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0f0f11' : '#f3f3f4';
+    for (const button of document.querySelectorAll('#theme-select [data-theme-choice]')) {
+      const active = button.dataset.themeChoice === theme;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    document.getElementById('rail-theme').setAttribute('aria-label',
+      theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  }
+
+  let appearanceTransition;
+  function changeTheme(theme, trigger) {
+    if (theme === settings.theme) return;
+    settings.theme = theme;
+    void saveSettings();
+    const paint = () => {
+      applyTheme(settings.theme);
+      refreshAll();
+    };
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      paint();
+      return;
+    }
+    appearanceTransition?.skipTransition();
+    const root = document.documentElement;
+    const rect = trigger.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    root.style.setProperty('--reveal-x', x + 'px');
+    root.style.setProperty('--reveal-y', y + 'px');
+    root.style.setProperty('--reveal-radius', Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 'px');
+    appearanceTransition = document.startViewTransition(paint);
   }
 
   /* ---------- Privacy: Hide Balances ---------- */
@@ -6160,11 +6139,31 @@
     document.getElementById('backup-nag-later-btn').addEventListener('click', dismissBackupNag);
     document.getElementById('app-toast-close').addEventListener('click', hideAppToast);
 
-    document.getElementById('global-search-btn').addEventListener('click', openGlobalSearch);
+    const searchTrigger = document.getElementById('global-search-btn');
+    searchTrigger.addEventListener('click', openGlobalSearch);
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) searchTrigger.querySelector('kbd').textContent = '⌘ K';
+    const viewport = window.visualViewport;
+    if (viewport) {
+      const fitDialogs = () => {
+        const root = document.documentElement.style;
+        root.setProperty('--dialog-height', viewport.height + 'px');
+        root.setProperty('--dialog-top', viewport.offsetTop + 'px');
+      };
+      viewport.addEventListener('resize', fitDialogs);
+      viewport.addEventListener('scroll', fitDialogs);
+      fitDialogs();
+    }
     document.getElementById('close-search-btn').addEventListener('click', ()=> history.back());
     document.getElementById('global-search-input').addEventListener('input', (e)=> renderGlobalSearchResults(e.target.value));
     document.getElementById('search-overlay').addEventListener('click', (e)=>{ if(e.target.id==='search-overlay') history.back(); });
     document.addEventListener('keydown', (e)=>{
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (e.repeat || document.querySelector('.search-overlay.open') ||
+            ['auth-overlay', 'pinlock-overlay', 'loading-overlay'].some(id => document.getElementById(id)?.getClientRects().length)) return;
+        e.preventDefault();
+        openGlobalSearch();
+        return;
+      }
       if(e.key!=='Escape') return;
       if(document.getElementById('search-overlay').classList.contains('open')) history.back();
       else if(document.getElementById('schedule-overlay').classList.contains('open')) history.back();
@@ -6255,33 +6254,11 @@
       if(deleted && document.getElementById('goaldetail-overlay').classList.contains('open')) history.back();
     });
 
-    document.querySelectorAll('#theme-select [data-theme-choice]').forEach(btn=>{
-      btn.addEventListener('click', async ()=>{
-        const newTheme = btn.getAttribute('data-theme-choice');
-        if(settings.theme===newTheme) return;
-        settings.theme = newTheme;
-        await saveSettings();
-        applyTheme(newTheme);
-        // Issue 3 (round 5) root cause: applyTheme() only flips the data-theme attribute, which is
-        // enough on its own for anything driven by CSS custom properties, but every Black-only
-        // colour this project has added since round 3 (category avatars, budget bars, debt/goal
-        // paid-vs-pending text, progress fills...) is computed in JS and baked into a rendered
-        // element's innerHTML/inline style at the moment it was last drawn - it does not react to
-        // the data-theme attribute changing underneath it. Before this fix, only renderAllRings()
-        // and renderTrendChart() (both canvas-drawn, so they have to be redrawn explicitly anyway)
-        // re-ran here - every other already-rendered card (Active Debts/Receivables text being the
-        // reported case, but really any themed JS-rendered element) kept whatever colour markup it
-        // was last drawn with under the PREVIOUS theme until something else happened to trigger a
-        // re-render. A device that opens the app with data already loaded and switches theme via
-        // Settings - not the fresh-login-with-theme-preset flow every automated test in this
-        // project has used so far - hits this every time. refreshAll() re-runs every render
-        // function in the app from current in-memory state (no network/data changes), which is the
-        // same sweep already used after login and after every data mutation, so this is just
-        // extending that same pattern to cover a theme change too. Superset of the two calls it
-        // replaces (both are already part of refreshAll()).
-        refreshAll();
-      });
+    document.querySelectorAll('#theme-select [data-theme-choice]').forEach(button => {
+      button.addEventListener('click', () => changeTheme(button.dataset.themeChoice, button));
     });
+    const themeButton = document.getElementById('rail-theme');
+    themeButton.addEventListener('click', () => changeTheme(settings.theme === 'dark' ? 'light' : 'dark', themeButton));
 
     document.getElementById('show-networth-toggle').addEventListener('click', async ()=>{
       settings.showNetWorth = settings.showNetWorth===false ? true : false;
@@ -6890,6 +6867,7 @@
     logHomeReveal('first-start');
     hideAuthOverlay();
     renderCategoriesView();
+    renderTabUI('home');
     history.replaceState({ tab:'home', sub:null }, '', '');
     window.addEventListener('popstate', (e)=>{
       const state = e.state || { tab:'home', sub:null };
@@ -7186,7 +7164,7 @@
   function showUpdateBanner(reg){
     const el = document.getElementById('sw-update-banner');
     if(!el || !reg.waiting) return;
-    positionAboveBottomNav(el, 14);
+    positionAtViewportBottom(el, 14);
     animateIn(el, 'flex');
     setBottomSpaceReservation('updateBanner', el.getBoundingClientRect().height + 14);
     const btn = document.getElementById('sw-update-btn');
@@ -7223,12 +7201,12 @@
   function reflowBottomDockedUI(){
     const toastEl = document.getElementById('app-toast');
     if(toastEl && toastEl.classList.contains('show')){
-      positionAboveBottomNav(toastEl, 14);
+      positionAtViewportBottom(toastEl, 14);
       setBottomSpaceReservation('toast', toastEl.getBoundingClientRect().height + 14);
     }
     const bannerEl = document.getElementById('sw-update-banner');
     if(bannerEl && bannerEl.classList.contains('open')){
-      positionAboveBottomNav(bannerEl, 14);
+      positionAtViewportBottom(bannerEl, 14);
       setBottomSpaceReservation('updateBanner', bannerEl.getBoundingClientRect().height + 14);
     }
     positionCalcFab();
@@ -7254,7 +7232,7 @@
     // before. 781px matches this app's one existing desktop breakpoint (search #calculator-overlay
     // .search-overlay-inner for the same number elsewhere in this file's CSS).
     const bottomMargin = window.innerWidth >= 781 ? 32 : 16;
-    positionAboveBottomNav(fab, bottomMargin);
+    positionAtViewportBottom(fab, bottomMargin);
     setBottomSpaceReservation('calcFab', fab.getBoundingClientRect().height + bottomMargin + 14);
   }
   // Debounced rather than run on every event: a toolbar collapse/expand or an inset recompute
@@ -7540,7 +7518,7 @@
       ['document.body', document.body],
       ['main', document.querySelector('main')],
       ['.views', document.querySelector('.views')],
-      ['.bottom-nav', document.querySelector('.bottom-nav')],
+      ['.spine', document.querySelector('.spine')],
     ];
     const viewsEl = document.querySelector('.views');
     const lastChildOfViews = viewsEl ? viewsEl.lastElementChild : null;
@@ -7566,7 +7544,7 @@
     }
 
     section('COMPUTED STYLES');
-    const htmlEl = document.documentElement, bodyEl = document.body, mainEl = document.querySelector('main'), navEl = document.querySelector('.bottom-nav');
+    const htmlEl = document.documentElement, bodyEl = document.body, mainEl = document.querySelector('main'), navEl = document.querySelector('.spine');
     push('html.height', cs(htmlEl,'height')); push('html.minHeight', cs(htmlEl,'minHeight'));
     push('html.overflow', cs(htmlEl,'overflow')); push('html.overflowX', cs(htmlEl,'overflowX')); push('html.overflowY', cs(htmlEl,'overflowY'));
     push('body.height', cs(bodyEl,'height')); push('body.minHeight', cs(bodyEl,'minHeight'));
@@ -7577,34 +7555,19 @@
     push('main.paddingBottom', cs(mainEl,'paddingBottom')); push('main.marginBottom', cs(mainEl,'marginBottom'));
     push('.views.height', cs(viewsEl,'height')); push('.views.maxHeight', cs(viewsEl,'maxHeight')); push('.views.overflowY', cs(viewsEl,'overflowY'));
     push('.views.paddingBottom', cs(viewsEl,'paddingBottom')); push('.views.marginBottom', cs(viewsEl,'marginBottom'));
-    push('.bottom-nav.position', cs(navEl,'position')); push('.bottom-nav.bottom', cs(navEl,'bottom')); push('.bottom-nav.height', cs(navEl,'height'));
-    push('.bottom-nav.paddingBottom', cs(navEl,'paddingBottom')); push('.bottom-nav.marginBottom', cs(navEl,'marginBottom')); push('.bottom-nav.transform', cs(navEl,'transform'));
+    push('.spine.position', cs(navEl,'position')); push('.spine.bottom', cs(navEl,'bottom')); push('.spine.height', cs(navEl,'height'));
+    push('.spine.paddingBottom', cs(navEl,'paddingBottom')); push('.spine.marginBottom', cs(navEl,'marginBottom')); push('.spine.transform', cs(navEl,'transform'));
 
     section('BOTTOM SPACE RESERVATION (setBottomSpaceReservation, js/app.js)');
     push('Target element', '.views (sets its inline style.paddingBottom)');
     push('Current bottomSpaceReservations object', JSON.stringify(bottomSpaceReservations));
     push('Last call', lastBottomSpaceReservationCall ? JSON.stringify(lastBottomSpaceReservationCall) : '(never called this session)');
     push('.views current inline paddingBottom', viewsEl ? (viewsEl.style.paddingBottom || '(empty - not currently reserving space)') : '(not found)');
-    push('Note', 'Since v45, .bottom-nav is in normal flex flow (not position:fixed), so it no longer needs .views to reserve clearance for it — this reservation is now used only by #app-toast/#sw-update-banner while they are visibly docked, not for the nav itself. Not changed this round per the read-only constraint — reported as-is.');
-
-    section('DERIVED');
-    const navGeom = geoms['.bottom-nav'];
-    const lastChildGeom = geoms[lastChildOfViewsLabel];
-    const lastVisibleGeom = geoms[lastVisibleLabel];
-    if(navGeom){
-      push('GAP B = screen.height - (.bottom-nav bottom)', `${screen.height} - ${navGeom.bottom.toFixed(2)} = ${(screen.height - navGeom.bottom).toFixed(2)}`);
-    } else {
-      push('GAP B', '(.bottom-nav not found or not visible)');
-    }
-    if(navGeom && lastChildGeom){
-      push('GAP A = (.bottom-nav top) - (last child of .views, bottom) [literal, as requested]', `${navGeom.top.toFixed(2)} - ${lastChildGeom.bottom.toFixed(2)} = ${(navGeom.top - lastChildGeom.bottom).toFixed(2)}`);
-    } else {
-      push('GAP A (literal)', '(.bottom-nav or last child of .views not found)');
-    }
-    if(navGeom && lastVisibleGeom){
-      push('GAP A\' = (.bottom-nav top) - (last child of ACTIVE .view, bottom) [bonus, likely closer to "the last content card" on screen]', `${navGeom.top.toFixed(2)} - ${lastVisibleGeom.bottom.toFixed(2)} = ${(navGeom.top - lastVisibleGeom.bottom).toFixed(2)}`);
-    } else {
-      push("GAP A'", '(.bottom-nav or last child of active .view not found)');
+    push('Navigation layout', desktopMql.matches ? 'left rail' : 'top rail');
+    const navBounds = geoms['.spine'];
+    const viewsBounds = geoms['.views'];
+    if (navBounds && viewsBounds && !desktopMql.matches) {
+      push('Gap between mobile rail and scrolling area', (viewsBounds.top - navBounds.bottom).toFixed(2) + 'px');
     }
 
     return lines.join('\n');

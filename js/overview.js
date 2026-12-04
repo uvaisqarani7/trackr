@@ -77,30 +77,44 @@ window.trackrOverview = (() => {
 
   function renderCash(days, masked, fmt) {
     const chart = byId('cash-chart');
-    chart.replaceChildren();
+    const caption = byId('cash-caption');
     const week = days.slice(-7);
     const maximum = Math.max(1, ...week.flatMap(day => [day.income, day.expense]));
-    const labels = [];
+    chart.replaceChildren();
+    chart.setAttribute('aria-label', masked ? 'Cash flow hidden' : 'Money in and money out by day');
+    caption.textContent = masked ? 'Cash flow hidden' : 'Select a day to see amounts';
+    const selectDay = button => {
+      for (const other of chart.children) {
+        other.setAttribute('aria-pressed', String(other === button));
+      }
+      caption.textContent = button.getAttribute('aria-label');
+    };
     for (const day of week) {
-      const column = element('div', 'cash-day');
-      const pair = element('div', 'cash-pair');
-      const weekday = formatDay(day.date, {weekday: 'short'});
+      const button = element('button', 'cash-day');
+      button.type = 'button';
+      button.disabled = masked;
+      const pair = element('span', 'cash-pair');
       for (const kind of ['income', 'expense']) {
         const bar = element('i', 'cash-bar ' + kind);
         if (!masked && day[kind] > 0) {
-          bar.style.height = day[kind] / maximum * 100 + '%';
+          bar.style.height = (day[kind] / maximum * 100) + '%';
           bar.classList.add('has-value');
         }
         pair.append(bar);
       }
+      button.append(pair, element('span', 'cash-day-label', formatDay(day.date, {weekday: 'short'})));
       if (!masked) {
-        column.title = weekday + ', money in ' + fmt(day.income / 100) + ', money out ' + fmt(day.expense / 100);
-        labels.push(column.title);
+        button.setAttribute('aria-label', formatDay(day.date, shortDate) + ' · In ' + fmt(day.income / 100) + ' · Out ' + fmt(day.expense / 100));
+        button.addEventListener('click', () => selectDay(button));
+        button.addEventListener('focus', () => selectDay(button));
+        button.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') selectDay(button); });
       }
-      column.append(pair, element('span', '', weekday.slice(0, 1)));
-      chart.append(column);
+      chart.append(button);
     }
-    chart.setAttribute('aria-label', masked ? 'Cash flow hidden' : labels.join('. '));
+    if (!masked) {
+      const peak = week.reduce((previous, day) => day.income + day.expense >= previous.income + previous.expense ? day : previous);
+      selectDay(chart.children[week.indexOf(peak)]);
+    }
   }
 
   function balance(entries, masked, fmt) {
@@ -117,14 +131,10 @@ window.trackrOverview = (() => {
     const percent = goal && goal.target > 0 ? Math.min(100, Math.max(0, 100 * saved / goal.target)) : 0;
     const gauge = byId('goal-gauge');
     gauge.replaceChildren();
-    for (let index = 0; index < 40; index++) {
-      const angle = Math.PI * (1 + index / 39);
-      const end = index % 5 === 0 ? 74 : 78;
-      gauge.append(vector('line', {
-        x1: 105 + end * Math.cos(angle), y1: 100 + end * Math.sin(angle),
-        x2: 105 + 93 * Math.cos(angle), y2: 100 + 93 * Math.sin(angle),
-        class: index < Math.round(percent * .4) ? 'gauge-lit' : 'gauge-dim'
-      }));
+    const arc = {d: 'M 16 99 A 89 89 0 0 1 194 99', fill: 'none', 'stroke-width': 17, 'stroke-linecap': 'round', pathLength: 100};
+    gauge.append(vector('path', {...arc, class: 'gauge-dim'}));
+    if (percent > 0) {
+      gauge.append(vector('path', {...arc, class: 'gauge-lit', 'stroke-dasharray': percent + ' 100'}));
     }
     byId('focus-percent').textContent = Math.round(percent) + '%';
     gauge.parentNode.setAttribute('aria-label', 'Savings goal, ' + Math.round(percent) + ' percent funded');
@@ -137,14 +147,37 @@ window.trackrOverview = (() => {
   }
 
   function spending(segments, total, fmt, onSelect) {
-    byId('mix-total').textContent = fmt(total);
-    const strip = byId('mix-strip'), list = byId('mix-categories');
-    strip.replaceChildren();
+    const label = byId('mix-label');
+    const amount = byId('mix-total');
+    const plot = byId('mix-chart');
+    const list = byId('mix-categories');
     list.replaceChildren();
+    plot.replaceChildren(vector('circle', {cx: 72, cy: 72, r: 61, fill: 'none', stroke: 'var(--surface-muted)', 'stroke-width': 11}));
+    const show = segment => {
+      label.textContent = segment ? segment.name : 'Total spent';
+      amount.textContent = fmt(segment ? segment.amt : total);
+      for (const item of plot.querySelectorAll('[data-category]')) {
+        item.classList.toggle('muted', Boolean(segment && item.dataset.category !== segment.name));
+      }
+    };
+    show(null);
     if (!segments.length) {
       list.append(element('p', 'empty-note', 'No spending in this period.'));
       return;
     }
+    let startPercent = 0;
+    for (const item of segments) {
+      const gap = Math.min(item.pct * .3, 2.2);
+      const length = item.pct - gap;
+      const arc = vector('circle', {cx: 72, cy: 72, r: 61, fill: 'none', stroke: item.color,
+        'stroke-width': 11, pathLength: 100, 'stroke-dasharray': length + ' ' + (100 - length),
+        'stroke-dashoffset': -startPercent, transform: 'rotate(-90 72 72)', 'data-category': item.name});
+      startPercent += item.pct;
+      arc.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') show(item); });
+      arc.addEventListener('click', () => show(item));
+      plot.append(arc);
+    }
+    plot.onpointerleave = event => { if (event.pointerType === 'mouse') show(null); };
     // Allocate the last few percentage points by largest remainder so the legend totals 100%.
     const percentages = segments.map(item => Math.floor(item.pct));
     const order = segments.map((item, index) => ({index, remainder: item.pct - percentages[index]}))
@@ -152,30 +185,65 @@ window.trackrOverview = (() => {
     const extra = 100 - percentages.reduce((sum, share) => sum + share, 0);
     for (const {index} of order.slice(0, extra)) percentages[index]++;
     for (const [index, item] of segments.entries()) {
-      const bar = element('span');
-      bar.style.flexGrow = item.pct;
-      bar.style.backgroundColor = item.color;
-      strip.append(bar);
       const row = element('button', 'mix-row');
       row.type = 'button';
       const dot = element('i');
       dot.style.backgroundColor = item.color;
       row.append(dot, element('span', '', item.name), element('strong', '', percentages[index] + '%'));
-      row.title = item.name + ' · ' + fmt(item.amt);
+      row.setAttribute('aria-label', item.name + ', ' + fmt(item.amt) + ', ' + percentages[index] + '%. View entries');
+      row.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') show(item); });
+      row.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') show(null); });
+      row.addEventListener('focus', () => show(item));
+      row.addEventListener('blur', () => show(null));
       row.addEventListener('click', () => onSelect(item));
       list.append(row);
     }
   }
 
+  let agendaDate = '';
   function upcoming(items, fmt, onOpen) {
+    const week = byId('agenda-days');
+    const reset = byId('agenda-reset');
+    const today = new Date();
+    const buttons = [];
+    week.replaceChildren();
+    const choose = key => {
+      agendaDate = key;
+      reset.setAttribute('aria-pressed', String(!key));
+      for (const button of buttons) {
+        button.setAttribute('aria-pressed', String(button.dataset.date === key));
+      }
+      renderUpcomingRows(key ? items.filter(item => item.sortDate === key) : items, fmt, onOpen, Boolean(key));
+    };
+    for (let index = 0; index < 7; index++) {
+      const date = new Date(today);
+      date.setDate(date.getDate() + index);
+      const key = toLocalDateStr(date);
+      const count = items.filter(item => item.sortDate === key).length;
+      const button = element('button', 'agenda-day');
+      button.type = 'button';
+      button.dataset.date = key;
+      if (index === 0) button.setAttribute('aria-current', 'date');
+      button.setAttribute('aria-label', formatDay(date, {weekday: 'long', ...shortDate}) + ', ' + count + (count === 1 ? ' item' : ' items'));
+      button.append(element('small', '', formatDay(date, {weekday: 'short'})), element('b', '', String(date.getDate())));
+      if (count) button.append(element('i', 'due-dot'));
+      button.addEventListener('click', () => choose(agendaDate === key ? '' : key));
+      buttons.push(button);
+      week.append(button);
+    }
+    reset.onclick = () => choose('');
+    choose(buttons.some(button => button.dataset.date === agendaDate) ? agendaDate : '');
+  }
+
+  function renderUpcomingRows(items, fmt, onOpen, filtered) {
     const list = byId('home-upcoming');
     list.replaceChildren();
     if (!items.length) {
-      list.append(element('span', 'empty-calendar', '✓'), element('p', 'upcoming-clear', 'Nothing due'),
-        element('p', 'empty-note', 'No payments or reminders in the next 30 days.'));
+      list.append(element('p', 'upcoming-clear', filtered ? 'Nothing due on this day' : 'Nothing due'),
+        element('p', 'empty-note', filtered ? 'Select another date or view all 30 days.' : 'No payments or reminders in the next 30 days.'));
       return;
     }
-    for (const item of items.slice(0, 3)) {
+    for (const item of items.slice(0, 5)) {
       const date = new Date(item.sortDate + 'T12:00:00');
       const row = element('button', 'upcoming-row');
       row.type = 'button';

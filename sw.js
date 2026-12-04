@@ -3,10 +3,10 @@
 // CACHE_NAME never changing between deploys is why updates used to go
 // unnoticed forever (the activate handler's old-cache cleanup had nothing to
 // clean, since the "old" and "new" cache name were identical).
-const SW_VERSION = 'v76';
+const SW_VERSION = 'v77';
 const CACHE_NAME = 'trackr-' + SW_VERSION;
 const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
-const ASSETS = ['./', './index.html', './css/styles.css', './css/ember.css', './js/overview.js', './js/app.js', './js/money-math.js', './js/storage.js', './js/supabase.js', './js/ledger-sync.js', './manifest.json', './icon-192.png', './icon-512.png'];
+const ASSETS = ['./', './index.html', './css/styles.css', './css/ember.css', './fonts/outfit-variable.woff2', './js/overview.js', './js/app.js', './js/money-math.js', './js/storage.js', './js/supabase.js', './js/ledger-sync.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 // Last-resort response for a navigation when neither the network nor the cache has anything -
 // e.g. installed to the home screen and opened before the very first precache ever completed.
@@ -15,7 +15,7 @@ const ASSETS = ['./', './index.html', './css/styles.css', './css/ember.css', './
 // reached" page, which is exactly what was being reported for a fresh install opened offline.
 ASSETS.push(new Request(AUTH_SDK,{mode:'cors',credentials:'omit'}));
 
-const OFFLINE_FALLBACK_HTML = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trackr</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f4f6fb;color:#1a2233;text-align:center;padding:24px;box-sizing:border-box;}div{max-width:320px;}h2{margin:0 0 8px;}p{margin:0;color:#5b6478;font-size:14px;line-height:1.5;}</style></head><body><div><h2>Trackr needs a connection</h2><p>This device isn\'t online yet, so Trackr couldn\'t finish loading. Connect to the internet and reopen the app.</p></div></body></html>';
+const OFFLINE_FALLBACK_HTML = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trackr</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f3f3f4;color:#151515;text-align:center;padding:24px;box-sizing:border-box;}div{max-width:320px;}h2{margin:0 0 8px;}p{margin:0;color:#5b6478;font-size:14px;line-height:1.5;}</style></head><body><div><h2>Trackr needs a connection</h2><p>This device isn\'t online yet, so Trackr couldn\'t finish loading. Connect to the internet and reopen the app.</p></div></body></html>';
 
 // ---------- Diagnostic log ----------
 // Written directly to IndexedDB from inside the SW's own execution context -
