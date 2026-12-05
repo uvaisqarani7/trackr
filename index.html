@@ -49,15 +49,30 @@
 </div>
 
 <nav class="spine" aria-label="Main navigation">
-  <div class="rail-brand" aria-label="Trackr"><span class="trackr-monogram" aria-hidden="true">tr<span>.</span></span></div>
-  <div class="rail-routes">
+  <div class="rail-brand" aria-label="Trackr"><span class="trackr-monogram" aria-hidden="true">tr<span>.</span></span><span class="rail-wordmark" aria-hidden="true">Trackr</span></div>
+  <div class="rail-scroll">
+   <div class="rail-routes" id="rail-routes">
+    <span class="rail-indicator" aria-hidden="true"></span>
     <button type="button" class="tab-btn active" data-tab="home" aria-label="Home" aria-current="page"><span class="rail-icon" data-icon="home"></span><span class="tab-label">Home</span></button>
     <button type="button" class="tab-btn" data-tab="insights" aria-label="Insights"><span class="rail-icon" data-icon="insights"></span><span class="tab-label">Insights</span></button>
-    <button type="button" class="tab-btn" data-tab="add" aria-label="Add Entry"><span class="rail-icon" data-icon="plus"></span><span class="tab-label">Add</span></button>
+    <button type="button" class="tab-btn" data-tab="add" aria-label="Add Entry"><span class="rail-icon" data-icon="plus"></span><span class="tab-label">Add<span class="rail-desktop-word"> Entry</span></span></button>
     <button type="button" class="tab-btn" data-tab="reports" aria-label="Reports"><span class="rail-icon" data-icon="file"></span><span class="tab-label">Reports</span></button>
+    <span class="rail-divider" aria-hidden="true"></span>
+    <button type="button" class="tab-btn" data-tab="more" data-sub="history" aria-label="History"><span class="rail-icon" data-icon="history"></span><span class="tab-label">History</span></button>
+    <button type="button" class="tab-btn" data-tab="more" data-sub="budgets" aria-label="Budgets"><span class="rail-icon" data-icon="target"></span><span class="tab-label">Budgets</span></button>
+    <button type="button" class="tab-btn" data-tab="more" data-sub="debts" aria-label="Debts &amp; EMIs"><span class="rail-icon" data-icon="creditCard"></span><span class="tab-label">Debts &amp; EMIs</span></button>
+    <button type="button" class="tab-btn" data-tab="more" data-sub="goals" aria-label="Savings Goals"><span class="rail-icon" data-icon="flag"></span><span class="tab-label">Savings Goals</span></button>
+    <button type="button" class="tab-btn" data-tab="more" data-sub="accounts" aria-label="Wallets"><span class="rail-icon" data-icon="wallet"></span><span class="tab-label">Wallets</span></button>
+    <button type="button" class="tab-btn" data-tab="more" data-sub="reminders" aria-label="Reminders"><span class="rail-icon" data-icon="bell"></span><span class="tab-label">Reminders</span></button>
+    <button type="button" class="tab-btn" data-tab="more" data-sub="categories" aria-label="Categories"><span class="rail-icon" data-icon="tag"></span><span class="tab-label">Categories</span></button>
     <button type="button" class="tab-btn" data-tab="more" aria-label="More"><span class="rail-icon" data-icon="more"></span><span class="tab-label">More</span></button>
+   </div>
   </div>
-  <button class="rail-theme" id="rail-theme" type="button" aria-label="Switch to dark mode"><span class="theme-glyph" aria-hidden="true">◐</span><span class="tab-label">Theme</span></button>
+  <div class="rail-tools">
+    <button id="rail-expand" type="button" aria-label="Expand sidebar" aria-expanded="false" aria-controls="rail-routes"><span class="rail-icon" data-icon="sidebar" aria-hidden="true"></span><span class="tab-label">Collapse sidebar</span></button>
+    <button class="rail-theme" id="rail-theme" type="button" aria-label="Switch to dark mode"><span class="rail-icon theme-glyph" aria-hidden="true">◐</span><span class="tab-label">Theme</span></button>
+  </div>
+  <span class="rail-tip" aria-hidden="true"></span>
 </nav>
 
 <main>

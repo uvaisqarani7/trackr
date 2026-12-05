@@ -25,6 +25,8 @@
     arrowDown: '<line x1="7" y1="7" x2="17" y2="17"/><polyline points="16 7 17 16 8 16"/>',
     file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
     more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+    history: '<path d="M3 11a9 9 0 1 1 2.6 7.4"/><path d="M3 4v7h7"/><path d="M12 7v5l3 2"/>',
+    sidebar: '<rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M8.5 4v16m5-11 3 3-3 3"/>',
     sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/>',
     bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
     x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -993,22 +995,110 @@
     await finishConfirmedReset(userId);
   }
 
-  function renderTabUI(tabName){
-    const destination = document.getElementById('view-'+tabName);
-    if (!destination.classList.contains('active')) document.querySelector('.views').scrollTop = 0;
-    document.querySelectorAll('.tab-btn').forEach(button => {
-      button.classList.toggle('active', button.dataset.tab === tabName);
-      if (button.dataset.tab === tabName) button.setAttribute('aria-current', 'page');
-      else button.removeAttribute('aria-current');
+  const rail = document.querySelector('.spine');
+  const railRoutes = document.getElementById('rail-routes');
+  const railScroll = rail.querySelector('.rail-scroll');
+
+  function placeRailMarker(){
+    const button = railRoutes.querySelector('.active');
+    if (!button || !button.offsetWidth) return;
+    railRoutes.style.setProperty('--rail-x', button.offsetLeft + 'px');
+    railRoutes.style.setProperty('--rail-y', button.offsetTop + 'px');
+    rail.toggleAttribute('data-marker', true);
+  }
+  function syncRailSelection(animate = false){
+    const tab = document.querySelector('.view.active').id.slice(5);
+    const section = tab === 'more' && desktopMql.matches
+      ? document.querySelector('#view-more .more-sub.active')?.id : null;
+    const buttons = [...railRoutes.querySelectorAll('.tab-btn')];
+    const next = buttons.find(b => b.dataset.sub && 'more-sub-' + b.dataset.sub === section)
+      || buttons.find(b => b.dataset.tab === tab && !b.dataset.sub);
+    const previous = railRoutes.querySelector('.active');
+    rail.toggleAttribute('data-glide', animate && rail.hasAttribute('data-marker'));
+    if (previous !== next) {
+      previous?.classList.remove('active');
+      previous?.removeAttribute('aria-current');
+      next.classList.add('active');
+      next.setAttribute('aria-current', 'page');
+    }
+    placeRailMarker();
+    if (desktopMql.matches) {
+      const top = next.offsetTop;
+      const bottom = top + next.offsetHeight;
+      if (top < railScroll.scrollTop) railScroll.scrollTop = top - 6;
+      else if (bottom > railScroll.scrollTop + railScroll.clientHeight) railScroll.scrollTop = bottom - railScroll.clientHeight + 6;
+    }
+  }
+  function bindRail(){
+    const toggle = document.getElementById('rail-expand');
+    const tip = rail.querySelector('.rail-tip');
+    const preference = 'trackr.sidebar.expanded';
+    const hideTip = () => tip.classList.remove('visible');
+    function setExpanded(expanded){
+      rail.dataset.expanded = String(expanded);
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.setAttribute('aria-label', expanded ? 'Collapse sidebar' : 'Expand sidebar');
+      hideTip();
+    }
+    let expanded = false;
+    try { expanded = localStorage.getItem(preference) === 'true'; } catch {}
+    setExpanded(expanded);
+    toggle.addEventListener('click', () => {
+      const next = toggle.getAttribute('aria-expanded') !== 'true';
+      setExpanded(next);
+      try { localStorage.setItem(preference, String(next)); } catch {}
     });
-    document.querySelectorAll('.view').forEach(v=> v.classList.remove('active'));
-    document.getElementById('view-'+tabName).classList.add('active');
+    function showTip(button){
+      if (!desktopMql.matches || rail.dataset.expanded === 'true') return;
+      const rect = button.getBoundingClientRect();
+      tip.style.setProperty('--tip-y', (rect.top + rect.height / 2 - rail.getBoundingClientRect().top) + 'px');
+      tip.textContent = button.getAttribute('aria-label');
+      tip.classList.add('visible');
+    }
+    rail.querySelectorAll('button').forEach(button => {
+      button.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(button); });
+      button.addEventListener('pointerleave', hideTip);
+      button.addEventListener('focus', () => { if (button.matches(':focus-visible')) showTip(button); });
+      button.addEventListener('blur', hideTip);
+    });
+    rail.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+    railScroll.addEventListener('scroll', hideTip, {passive: true});
+    railRoutes.addEventListener('click', event => {
+      const button = event.target.closest('.tab-btn');
+      if (button) switchTab(button.dataset.tab, button.dataset.sub);
+    });
+    desktopMql.addEventListener('change', () => { hideTip(); syncRailSelection(); });
+    if ('ResizeObserver' in window) new ResizeObserver(placeRailMarker).observe(railRoutes);
+    else window.addEventListener('resize', placeRailMarker);
+    syncRailSelection();
+  }
+  function renderTabUI(tabName, subName = null){
+    const destination = document.getElementById('view-' + tabName);
+    if (!destination) return;
+    const previous = document.querySelector('.view.active');
+    const section = tabName === 'more' && subName ? document.getElementById('more-sub-' + subName) : null;
+    const previousSection = document.querySelector('#view-more .more-sub.active');
+    if (previous !== destination || (tabName === 'more' && previousSection !== section)) {
+      document.querySelector('.views').scrollTop = 0;
+    }
+    if (previous !== destination) {
+      previous?.classList.remove('active');
+      destination.classList.add('active');
+    }
+    if (tabName === 'more') {
+      document.getElementById('more-menu').classList.toggle('active', !section);
+      if (previousSection !== section) {
+        previousSection?.classList.remove('active');
+        section?.classList.add('active');
+      }
+    }
+    syncRailSelection(true);
     const hour = new Date().getHours();
     const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
     const profileName = currentUser?.user_metadata?.full_name;
     const firstName = typeof profileName === 'string' ? profileName.trim().split(/\s+/)[0] : '';
     const titles = { home: firstName ? greeting + ', ' + firstName : greeting, insights:'Insights', add:'Add Entry', reports:'Reports', more:'More' };
-    setText('page-title', titles[tabName] || '');
+    setText('page-title', section?.querySelector('h2')?.textContent || titles[tabName] || '');
   }
   function pushNavState(tabName, sub){
     const newState = { tab: tabName, sub: sub || null };
@@ -1016,17 +1106,9 @@
     if(cur && cur.tab===newState.tab && cur.sub===newState.sub) return; // avoid redundant duplicate entries
     history.pushState(newState, '', '');
   }
-  function switchTab(tabName){
-    renderTabUI(tabName);
-    if(tabName==='more') renderMoreMenuState();
-    pushNavState(tabName, null);
-  }
-  function goToMoreSub(tabName, subName){
-    renderTabUI(tabName);
-    if(tabName==='more'){
-      if(subName) renderMoreSubState(subName); else renderMoreMenuState();
-    }
-    pushNavState(tabName, tabName==='more' ? (subName||null) : null);
+  function switchTab(tabName, subName = null){
+    renderTabUI(tabName, subName);
+    pushNavState(tabName, tabName === 'more' ? subName : null);
   }
 
   function getRingRangeDates(range){
@@ -1497,10 +1579,15 @@
   }
   let appToastTimer = null;
   function positionAtViewportBottom(el, margin) {
-    // Floating actions sit in the visible viewport. The navigation now lives at the top on phones.
     const viewport = window.visualViewport;
     const keyboardInset = viewport ? Math.max(0, innerHeight - viewport.height - viewport.offsetTop) : 0;
-    el.style.bottom = 'calc(' + (Math.round(keyboardInset) + margin) + 'px + env(safe-area-inset-bottom))';
+    if (desktopMql.matches) {
+      el.style.bottom = 'calc(' + (Math.ceil(keyboardInset) + margin) + 'px + env(safe-area-inset-bottom))';
+    } else {
+      // The phone dock is in the flex layout. Its actual top includes its safe-area margin.
+      const dockInset = innerHeight - rail.getBoundingClientRect().top;
+      el.style.bottom = (Math.ceil(Math.max(dockInset, keyboardInset)) + margin) + 'px';
+    }
   }
   // Bottom-anchoring alone isn't quite enough either, at one specific edge: if the page is
   // scrolled all the way to its own true end, the LAST bit of real content can already sit close
@@ -1742,7 +1829,7 @@
   }
   function openUpcomingItemDetail(item){
     if(item.type==='reminder'){
-      goToMoreSub('more','reminders');
+      switchTab('more','reminders');
       startEditReminder(item.id);
     } else if(item.type==='recurring'){
       switchTab('add');
@@ -3417,7 +3504,7 @@
   function closeNotificationsOverlay(){ hideOverlay('notifications-overlay'); }
   function goToAlertTarget(tab, sub){
     history.back();
-    setTimeout(()=>{ if(sub){ goToMoreSub('more', sub); } else { switchTab(tab); } }, 50);
+    setTimeout(()=> switchTab(sub ? 'more' : tab, sub), 50);
   }
   function renderNotificationsList(){
     const container = document.getElementById('notifications-list'); container.innerHTML='';
@@ -4227,20 +4314,6 @@
     }
   }
 
-  function renderMoreSubState(name){
-    document.getElementById('more-menu').classList.remove('active');
-    document.querySelectorAll('.more-sub').forEach(el=> el.classList.remove('active'));
-    const target = document.getElementById('more-sub-'+name);
-    if(target) target.classList.add('active');
-  }
-  function renderMoreMenuState(){
-    document.getElementById('more-menu').classList.add('active');
-    document.querySelectorAll('.more-sub').forEach(el=> el.classList.remove('active'));
-  }
-  function showMoreSub(name){
-    renderMoreSubState(name);
-    pushNavState('more', name);
-  }
   function backToMoreMenu(){
     // The on-screen Back button always mirrors a real swipe/back-gesture navigation,
     // so the browser history stack and the visible screen never fall out of sync.
@@ -6118,23 +6191,23 @@
   }
 
   function bindEvents(){
-    document.querySelectorAll('.tab-btn').forEach(btn=> btn.addEventListener('click', ()=> switchTab(btn.dataset.tab)));
+    bindRail();
     // Scoped to [data-tab] specifically - .link-btn is also used for several buttons that
     // aren't tab-navigation links at all (auth mode toggle, PIN forgot/cancel, etc). Binding
     // this to every .link-btn indiscriminately meant clicking any of those also ran
-    // goToMoreSub(undefined, undefined), which threw inside renderTabUI (getElementById('view-undefined')
+    // switchTab(undefined, undefined), which threw inside renderTabUI (getElementById('view-undefined')
     // is null) after already stripping .active off every view section as a side effect.
     document.querySelectorAll('.link-btn[data-tab], .panel-link[data-tab]').forEach(btn=>{
-      btn.addEventListener('click', ()=>{ goToMoreSub(btn.dataset.tab, btn.dataset.sub); });
+      btn.addEventListener('click', ()=>{ switchTab(btn.dataset.tab, btn.dataset.sub); });
     });
-    document.querySelectorAll('.more-row').forEach(btn=> btn.addEventListener('click', ()=> showMoreSub(btn.dataset.sub)));
+    document.querySelectorAll('.more-row').forEach(btn=> btn.addEventListener('click', ()=> switchTab('more', btn.dataset.sub)));
     document.querySelectorAll('[data-back]').forEach(btn=> btn.addEventListener('click', backToMoreMenu));
 
     document.getElementById('bell-btn').addEventListener('click', openNotificationsOverlay);
     document.getElementById('close-notifications-btn').addEventListener('click', ()=> history.back());
     document.getElementById('notifications-overlay').addEventListener('click', (e)=>{ if(e.target.id==='notifications-overlay') history.back(); });
-    document.getElementById('settings-btn').addEventListener('click', ()=>{ goToMoreSub('more', 'settings'); });
-    document.getElementById('profile-btn').addEventListener('click', ()=>{ goToMoreSub('more', 'account'); });
+    document.getElementById('settings-btn').addEventListener('click', ()=>{ switchTab('more', 'settings'); });
+    document.getElementById('profile-btn').addEventListener('click', ()=>{ switchTab('more', 'account'); });
     document.getElementById('backup-nag-now-btn').addEventListener('click', downloadBackup);
     document.getElementById('backup-nag-later-btn').addEventListener('click', dismissBackupNag);
     document.getElementById('app-toast-close').addEventListener('click', hideAppToast);
@@ -6357,7 +6430,7 @@
 
     document.getElementById('focus-action').addEventListener('click', event => {
       const {mode, goal} = event.currentTarget.dataset;
-      goToMoreSub('more', 'goals');
+      switchTab('more', 'goals');
       if (mode === 'view') { openGoalDetail(goal); return; }
       if (mode === 'create') {
         document.getElementById('show-add-goal-btn').click();
@@ -6375,7 +6448,7 @@
         switchTab('insights');
         document.getElementById('upcoming-cashflow-card').scrollIntoView({block: 'start'});
       } else {
-        goToMoreSub('more', 'reminders');
+        switchTab('more', 'reminders');
       }
     });
     document.getElementById('qa-money-in').addEventListener('click', ()=> goToAdd('income'));
@@ -6881,12 +6954,7 @@
       if(!state.diagLogOpen){ closeDiagLogOverlay(); }
       if(!state.colorPickerOpen){ closeColorPicker(); }
       if(!state.calculatorOpen){ closeCalculator(); }
-      if(state.tab){
-        renderTabUI(state.tab);
-        if(state.tab==='more'){
-          if(state.sub) renderMoreSubState(state.sub); else renderMoreMenuState();
-        }
-      }
+      if(state.tab) renderTabUI(state.tab, state.sub);
     });
     fadeOutLoadingOverlay();
     if(settings.appLockEnabled && settings.appLockPin){ lockApp(); } else { resetAppLockTimer(); }
@@ -7223,15 +7291,7 @@
   function positionCalcFab(){
     const fab = document.getElementById('calc-fab');
     if(!fab || fab.style.display==='none'){ setBottomSpaceReservation('calcFab', 0); return; }
-    // Issue 5, round 3: on desktop the bottom-nav is hidden (replaced by the sidebar), so
-    // positionAboveBottomNav's own logic falls through to using `margin` as the bare bottom
-    // offset with nothing else to push against - the same 16px used everywhere read as clipped
-    // into an otherwise-empty desktop corner rather than intentional. Only the MARGIN NUMBER
-    // changes here for the desktop breakpoint; positionAboveBottomNav itself (the actual
-    // overlap-avoidance logic) is untouched, so the bottom-nav math on mobile is identical to
-    // before. 781px matches this app's one existing desktop breakpoint (search #calculator-overlay
-    // .search-overlay-inner for the same number elsewhere in this file's CSS).
-    const bottomMargin = window.innerWidth >= 781 ? 32 : 16;
+    const bottomMargin = desktopMql.matches ? 32 : 12;
     positionAtViewportBottom(fab, bottomMargin);
     setBottomSpaceReservation('calcFab', fab.getBoundingClientRect().height + bottomMargin + 14);
   }
