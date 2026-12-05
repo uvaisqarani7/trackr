@@ -160,14 +160,7 @@
   .btn-black{ background:var(--binder); color:#FFFFFF; }
   .btn-outline{ background:#fff; color:var(--ink); border:1.5px solid var(--line); box-shadow:none; }
   .btn-outline:hover{ background:var(--bg); }
-  .btn-danger{ background:var(--debit); color:#fff; }
-  /* Add Debit needs a solid fill like Add Credit, using the same --debit color already shown
-     on debit amounts everywhere else - not a separate class from .btn-danger though, since
-     "record an expense" isn't a destructive action semantically, just happens to share the
-     same color token. White text passes contrast on light theme's --debit, but NOT on Dark/
-     Crimson's lighter coral tones (checked: ~2.6:1) - those two themes override the text
-     color to the theme's own --bg (a guaranteed-dark color) further below, which does pass. */
-  .btn-debit{ background:var(--debit); color:#fff; }
+  .btn-danger, .btn-debit{ background:var(--debit); color:var(--on-binder); }
   /* Reset Everything gets its own visually distinct card (a tinted border/background, not just
      another button stacked under Backup/Restore) so its irreversibility reads clearly before
      anyone taps it, rather than looking like one more routine settings action. */
@@ -509,7 +502,7 @@
   #budget-watch-list .budget-cat-left{ flex-basis:100%; }
   .budget-cat-name{ font-weight:700; font-size:13.5px; }
   .budget-limit-input{ display:flex; align-items:center; gap:6px; }
-  .budget-limit-input input{ width:90px; padding:6px 9px; border:1.5px solid var(--line); border-radius:8px; background:#fff; font-size:16px; }
+  .budget-limit-input input{ width:90px; padding:6px 9px; border:1.5px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); font-size:16px; }
   .budget-bar-track{ height:8px; background:#fff; border-radius:999px; overflow:hidden; margin-bottom:7px; box-shadow:inset 0 1px 2px rgba(15,23,42,.06); }
   .budget-bar-fill{ height:100%; border-radius:999px; transition:width .3s ease; }
   .budget-row-meta{ font-size:11.5px; color:var(--ink-soft); font-weight:600; }
@@ -579,8 +572,6 @@
   .type-toggle{ display:flex; gap:10px; margin-bottom:20px; background:var(--bg); border-radius:14px; padding:5px; }
   .type-btn{ flex:1; padding:11px 8px; border:none; border-radius:10px; background:none; font-size:13.5px; font-weight:700; color:var(--ink-soft); display:flex; align-items:center; justify-content:center; gap:6px; transition:background .12s, color .12s, box-shadow .12s; }
   .type-btn.active{ background:#fff; color:var(--ink); box-shadow:var(--shadow-sm); }
-  .type-btn.credit.active{ color:var(--credit); }
-  .type-btn.debit.active{ color:var(--debit); }
   .ledger-form label{ display:block; font-size:12.5px; color:var(--ink-soft); margin-bottom:16px; font-weight:700; }
   .ledger-form input, .ledger-form select{ display:block; width:100%; max-width:100%; min-width:0; margin-top:7px; padding:11px 12px; border:1.5px solid var(--line); border-radius:12px; font-size:16px; background:#fff; color:var(--ink); }
   .stamp-btn{ width:100%; padding:13px; justify-content:center; font-size:14.5px; }
@@ -615,9 +606,9 @@
   .history-filters-panel{ display:flex; flex-direction:column; gap:10px; margin-top:12px; }
   .history-filters-panel.collapsed{ display:none; }
   .history-filters-toggle{ position:relative; }
-  .filter-count-badge{ display:inline-flex; align-items:center; justify-content:center; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:var(--link); color:#fff; font-size:10.5px; font-weight:700; line-height:1; }
+  .filter-count-badge{ display:inline-flex; align-items:center; justify-content:center; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:var(--link); color:var(--on-binder); font-size:10.5px; font-weight:700; line-height:1; }
   .filter-inline-label{ display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--ink-soft); font-weight:600; flex:1 1 140px; min-width:0; max-width:100%; }
-  .filter-inline-label input{ flex:1; min-width:0; max-width:100%; padding:9px 12px; border:1.5px solid var(--line); border-radius:10px; background:#fff; font-family:'Roboto Mono',monospace; color:var(--ink); }
+  .filter-inline-label input{ flex:1; min-width:0; max-width:100%; padding:9px 12px; border:1.5px solid var(--line); border-radius:10px; background:var(--card); font-family:'Roboto Mono',monospace; color:var(--ink); }
   /* Below the panel's own mobile/desktop split (see wireHistoryFilters in js/app.js) - each
      inline label (Min/Max amount, From/To date) becomes the sole occupant of its row instead of
      sharing one with a sibling. flex:1 1 140px + min-width:0 on the label and min-width:0 on its
@@ -697,7 +688,7 @@
   .cat-drag-handle:active{ cursor:grabbing; }
   .cat-col form{ display:flex; gap:8px; margin-top:14px; }
   .cat-col form input{ flex:1; padding:9px 12px; border:1.5px solid var(--line); border-radius:10px; background:var(--bg); }
-  .cat-col form button{ background:var(--binder); color:#FFFFFF; border:none; padding:9px 16px; border-radius:10px; font-weight:700; font-size:13px; }
+  .cat-col form button{ background:var(--binder); color:var(--on-binder); border:none; padding:9px 16px; border-radius:10px; font-weight:700; font-size:13px; }
 
   /* Colour picker grid (round "category ordering + colour") - 30 swatches from js/app.js's
      CAT_SWATCHES, rendered inside #color-picker-overlay's .search-overlay-body. 6 columns keeps
@@ -799,10 +790,10 @@
      without scrolling (Issue 1, round 2): the widest layouts need the SHORTEST keys, not the
      tallest. 44px is the floor Issue 2 asked to stay at or above for a comfortable touch target. */
   .calc-key{ height:44px; border:none; border-radius:12px; background:var(--bg); color:var(--ink); font-size:18px; font-weight:700; display:flex; align-items:center; justify-content:center; transition:background .1s; }
-  .calc-key:active{ background:var(--line); }
+  .calc-key:active{ filter:brightness(.92); }
   .calc-key-fn{ color:var(--ink-soft); font-size:15px; }
-  .calc-key-op{ background:var(--binder); color:#FFFFFF; }
-  .calc-key-eq{ background:var(--credit); color:#FFFFFF; }
+  .calc-key-op{ background:var(--binder); color:var(--on-binder); }
+  .calc-key-eq{ background:var(--credit); color:var(--on-binder); }
 
   #calc-tab-emi label{ display:block; font-size:12.5px; font-weight:700; color:var(--ink-soft); margin-bottom:12px; }
   #calc-tab-emi input, #calc-tab-emi select{ display:block; width:100%; margin-top:4px; padding:9px 12px; border:1.5px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); font-size:14px; }
@@ -1110,7 +1101,7 @@
        value rather than a constant, a percentage-based hidden position no longer reliably
        cleared the viewport for every message length. */
     transform:translateX(-50%) translateY(160px);
-    display:flex; align-items:center; gap:12px; background:var(--debit); color:#fff;
+    display:flex; align-items:center; gap:12px; background:var(--debit); color:var(--on-binder);
     padding:12px 16px; border-radius:14px; box-shadow:var(--shadow); font-size:13.5px; font-weight:600;
     /* Hugs its own content instead of a fixed near-full-width box - a short message (e.g. "PIN
        reset — you're back in.") was leaving visibly empty space, since every toast used to claim
@@ -1136,5 +1127,5 @@
   @media (prefers-reduced-motion: reduce){ #app-toast{ transition:none; } }
   #app-toast.show{ transform:translateX(-50%) translateY(0); }
   #app-toast.info{ background:var(--binder); }
-  #app-toast-close{ background:none; border:none; color:#fff; opacity:.8; font-size:18px; line-height:1; padding:0; flex-shrink:0; }
+  #app-toast-close{ background:none; border:none; color:inherit; font-size:18px; line-height:1; padding:0; flex-shrink:0; }
   #app-toast-close:hover{ opacity:1; }

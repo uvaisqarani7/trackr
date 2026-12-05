@@ -42,7 +42,7 @@
 </div>
 
 <div id="sw-update-banner" role="status" style="display:none; position:fixed; left:50%; bottom:calc(80px + env(safe-area-inset-bottom)); z-index:4500; background:var(--card); color:var(--ink); box-shadow:var(--shadow); border-radius:18px; padding:10px 12px 10px 10px; align-items:center; gap:10px; max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 32px); font-size:13.5px; font-weight:600;">
-  <div class="update-banner-icon" style="width:32px; height:32px; border-radius:50%; background:var(--binder); color:#fff; display:flex; align-items:center; justify-content:center; flex-shrink:0;"><span data-icon="download" data-icon-size="15"></span></div>
+  <div class="update-banner-icon" style="width:32px; height:32px; border-radius:50%; background:var(--binder); color:var(--on-binder); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><span data-icon="download" data-icon-size="15"></span></div>
   <span style="white-space:nowrap;">Update available</span>
   <button type="button" class="btn-pill btn-black" id="sw-update-btn" style="padding:6px 14px; font-size:12.5px; white-space:nowrap;">Update</button>
   <button type="button" id="sw-update-dismiss" aria-label="Dismiss" style="background:none; border:none; color:var(--ink-soft); font-size:16px; line-height:1; padding:0 2px; cursor:pointer;">×</button>
@@ -50,23 +50,22 @@
 
 <nav class="spine" aria-label="Main navigation">
   <div class="rail-brand" aria-label="Trackr"><span class="trackr-monogram" aria-hidden="true">tr<span>.</span></span><span class="rail-wordmark" aria-hidden="true">Trackr</span></div>
-  <div class="rail-scroll">
-   <div class="rail-routes" id="rail-routes">
+  <div class="rail-routes" id="rail-routes">
     <span class="rail-indicator" aria-hidden="true"></span>
-    <button type="button" class="tab-btn active" data-tab="home" aria-label="Home" aria-current="page"><span class="rail-icon" data-icon="home"></span><span class="tab-label">Home</span></button>
-    <button type="button" class="tab-btn" data-tab="insights" aria-label="Insights"><span class="rail-icon" data-icon="insights"></span><span class="tab-label">Insights</span></button>
-    <button type="button" class="tab-btn" data-tab="add" aria-label="Add Entry"><span class="rail-icon" data-icon="plus"></span><span class="tab-label">Add<span class="rail-desktop-word"> Entry</span></span></button>
-    <button type="button" class="tab-btn" data-tab="reports" aria-label="Reports"><span class="rail-icon" data-icon="file"></span><span class="tab-label">Reports</span></button>
-    <span class="rail-divider" aria-hidden="true"></span>
-    <button type="button" class="tab-btn" data-tab="more" data-sub="history" aria-label="History"><span class="rail-icon" data-icon="history"></span><span class="tab-label">History</span></button>
-    <button type="button" class="tab-btn" data-tab="more" data-sub="budgets" aria-label="Budgets"><span class="rail-icon" data-icon="target"></span><span class="tab-label">Budgets</span></button>
-    <button type="button" class="tab-btn" data-tab="more" data-sub="debts" aria-label="Debts &amp; EMIs"><span class="rail-icon" data-icon="creditCard"></span><span class="tab-label">Debts &amp; EMIs</span></button>
-    <button type="button" class="tab-btn" data-tab="more" data-sub="goals" aria-label="Savings Goals"><span class="rail-icon" data-icon="flag"></span><span class="tab-label">Savings Goals</span></button>
-    <button type="button" class="tab-btn" data-tab="more" data-sub="accounts" aria-label="Wallets"><span class="rail-icon" data-icon="wallet"></span><span class="tab-label">Wallets</span></button>
-    <button type="button" class="tab-btn" data-tab="more" data-sub="reminders" aria-label="Reminders"><span class="rail-icon" data-icon="bell"></span><span class="tab-label">Reminders</span></button>
-    <button type="button" class="tab-btn" data-tab="more" data-sub="categories" aria-label="Categories"><span class="rail-icon" data-icon="tag"></span><span class="tab-label">Categories</span></button>
+    <div class="rail-scroll">
+      <button type="button" class="tab-btn active" data-tab="home" aria-label="Home" aria-current="page"><span class="rail-icon" data-icon="home"></span><span class="tab-label">Home</span></button>
+      <button type="button" class="tab-btn" data-tab="insights" aria-label="Insights"><span class="rail-icon" data-icon="insights"></span><span class="tab-label">Insights</span></button>
+      <button type="button" class="tab-btn" data-tab="add" aria-label="Add Entry"><span class="rail-icon" data-icon="plus"></span><span class="tab-label">Add<span class="rail-desktop-word"> Entry</span></span></button>
+      <button type="button" class="tab-btn" data-tab="reports" aria-label="Reports"><span class="rail-icon" data-icon="file"></span><span class="tab-label">Reports</span></button>
+      <span class="rail-divider" aria-hidden="true"></span>
+      <button type="button" class="tab-btn" data-tab="more" data-sub="history" aria-label="History"><span class="rail-icon" data-icon="history"></span><span class="tab-label">History</span></button>
+      <button type="button" class="tab-btn" data-tab="more" data-sub="budgets" aria-label="Budgets"><span class="rail-icon" data-icon="target"></span><span class="tab-label">Budgets</span></button>
+      <button type="button" class="tab-btn" data-tab="more" data-sub="debts" aria-label="Debts &amp; EMIs"><span class="rail-icon" data-icon="creditCard"></span><span class="tab-label">Debts &amp; EMIs</span></button>
+      <button type="button" class="tab-btn" data-tab="more" data-sub="goals" aria-label="Savings Goals"><span class="rail-icon" data-icon="flag"></span><span class="tab-label">Savings Goals</span></button>
+      <button type="button" class="tab-btn" data-tab="more" data-sub="reminders" aria-label="Reminders"><span class="rail-icon" data-icon="bell"></span><span class="tab-label">Reminders</span></button>
+      <button type="button" class="tab-btn" data-tab="more" data-sub="categories" aria-label="Categories"><span class="rail-icon" data-icon="tag"></span><span class="tab-label">Categories</span></button>
+    </div>
     <button type="button" class="tab-btn" data-tab="more" aria-label="More"><span class="rail-icon" data-icon="more"></span><span class="tab-label">More</span></button>
-   </div>
   </div>
   <div class="rail-tools">
     <button id="rail-expand" type="button" aria-label="Expand sidebar" aria-expanded="false" aria-controls="rail-routes"><span class="rail-icon" data-icon="sidebar" aria-hidden="true"></span><span class="tab-label">Collapse sidebar</span></button>
@@ -325,8 +324,7 @@
       </div>
     </section>
 
-    <section id="view-add" class="view">
-      <h2 class="route-heading">Add an entry</h2>
+    <section id="view-add" class="view" aria-labelledby="page-title">
       <div class="add-entry-layout" id="add-entry-layout">
         <div class="add-entry-main">
           <div id="recurring-quick-add" style="display:none; max-width:440px;">
@@ -334,10 +332,10 @@
             <div class="recurring-chips" id="recurring-chips"></div>
           </div>
 
-          <form class="card ledger-form" id="entry-form">
-            <div class="type-toggle">
-              <button type="button" class="type-btn credit active" data-type="income"><span data-icon="arrowUp" data-icon-size="14"></span> Credit</button>
-              <button type="button" class="type-btn debit" data-type="expense"><span data-icon="arrowDown" data-icon-size="14"></span> Debit</button>
+          <form class="card ledger-form" id="entry-form" aria-label="Transaction details">
+            <div class="type-toggle" role="group" aria-label="Entry type">
+              <button type="button" class="type-btn credit active" data-type="income" aria-pressed="true"><span data-icon="arrowUp" data-icon-size="14"></span> Credit</button>
+              <button type="button" class="type-btn debit" data-type="expense" aria-pressed="false"><span data-icon="arrowDown" data-icon-size="14"></span> Debit</button>
             </div>
             <input type="hidden" id="entry-type" value="income">
 
@@ -377,7 +375,7 @@
         <div class="add-entry-side" id="add-entry-side" style="display:none;">
           <div class="card">
             <div class="card-header-row"><span class="card-label">Debts &amp; Receivables</span></div>
-            <p class="period-hint" style="display:block; margin-bottom:14px;">Add a debt or receivable, or log a payment against an existing one, without leaving Add Entry.</p>
+            <p class="period-hint" style="display:block; margin-bottom:14px;">Record what you owe, what you’re owed, or a payment toward either.</p>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
               <button type="button" class="btn-pill btn-black" id="addentry-add-debt-btn"><span data-icon="plus" data-icon-size="14"></span> Add Debt</button>
               <button type="button" class="btn-pill btn-outline" id="addentry-add-receivable-btn"><span data-icon="plus" data-icon-size="14"></span> Add Receivable</button>

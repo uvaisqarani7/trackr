@@ -24,7 +24,9 @@
   --link: #9e3e35;
   --credit: #21694f;
   --debit: #aa3b37;
-  --gold: #93620c;
+  --credit-on-binder: #9ae4bc;
+  --debit-on-binder: #ffb1a6;
+  --gold: #84570b;
   --focus: #9f413a;
   --on-binder: #fff;
   --shadow: 0 1px 3px #19191a05;
@@ -50,6 +52,8 @@ html[data-theme=dark] {
   --link: #ff9c8c;
   --credit: #88d5ae;
   --debit: #ff9d90;
+  --credit-on-binder: #215840;
+  --debit-on-binder: #97382f;
   --gold: #f1c976;
   --focus: #ffb2a3;
   --hatch: repeating-linear-gradient(-48deg, transparent 0 4px, #eeeaf338 4px 5px, transparent 5px 8px);
@@ -59,7 +63,7 @@ body, button, input, select, textarea, .mono-num, .topbar h1 {
   font-family: Outfit, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 .mono-num, .cash-caption, .due-value, .mix-row strong { font-variant-numeric: tabular-nums; }
-body { isolation: isolate; }
+body { isolation: isolate; color-scheme: inherit; }
 body main { min-width: 0; min-height: 0; }
 .views { scrollbar-color: var(--line) transparent; }
 body .card, body .card-glass {
@@ -90,11 +94,14 @@ body .topbar .icon-circle {
 body .topbar #global-search-btn { width: clamp(175px, 19vw, 284px); border-radius: 999px; gap: 9px; padding: 0 8px 0 13px; }
 .search-prompt { color: var(--ink-soft); margin-right: auto; font-size: 13px; }
 #global-search-btn kbd { color: var(--ink-soft); background: var(--surface-muted); border-radius: 20px; padding: 5px 8px; font: 500 11px Outfit, sans-serif; }
-.badge-dot { background: var(--accent); }
+.badge-dot { background: var(--debit); color: var(--on-binder); }
 body .spine {
-  --rail-item: clamp(39px, 5.2dvh, 46px);
+  --rail-gap: clamp(2px, .55dvh, 5px);
+  /* Fourteen rows include the brand, eleven destinations and two controls. */
+  --rail-item: clamp(26px, calc((100dvh - 100px - 12 * var(--rail-gap)) / 14), 46px);
   --rail-pad: 10px;
-  --rail-closed: calc(var(--rail-item) + 2 * var(--rail-pad) + 2px);
+  --rail-icon-column: max(34px, var(--rail-item));
+  --rail-closed: calc(var(--rail-icon-column) + 2 * var(--rail-pad) + 2px);
   --rail-open: clamp(178px, 16vw, 216px);
   --rail-fill: radial-gradient(ellipse at 32% 12%, #ffdbce, #ffb1a0 49%, #fa8375 91%);
   --rail-glow: inset 0 1px 1px #ffe9e2a8, 0 3px 12px #ff8b7540;
@@ -105,25 +112,26 @@ body .spine {
   border: 1px solid #ffffff14; color: #f7f5f5; box-shadow: 0 6px 14px #1b1b2117;
   backdrop-filter: none; -webkit-backdrop-filter: none;
 }
+html[data-theme=dark] .spine { --rail-fill: var(--binder); }
 .rail-brand { display: flex; align-items: center; flex: 0 0 var(--rail-item); gap: 9px; padding: 0 var(--rail-pad); overflow: hidden; }
 .trackr-monogram { color: var(--peach); font: 650 35px/.85 Outfit, sans-serif; letter-spacing: -.1em; }
 .trackr-monogram span { color: var(--accent); }
-.rail-brand .trackr-monogram { flex: 0 0 var(--rail-item); text-align: center; }
+.rail-brand .trackr-monogram { flex: 0 0 var(--rail-icon-column); text-align: center; }
 .rail-wordmark { font-size: 19px; font-weight: 550; letter-spacing: -.045em; }
-.rail-scroll { min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.rail-routes { position: relative; display: flex; flex-direction: column; gap: var(--rail-gap); min-height: 0; padding: 5px 0; }
+.rail-scroll { display: flex; flex-direction: column; gap: var(--rail-gap); min-height: 0; padding: 4px var(--rail-pad); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .rail-scroll::-webkit-scrollbar { display: none; }
-.rail-routes { position: relative; display: flex; flex-direction: column; gap: clamp(2px,.65dvh,6px); padding: 8px var(--rail-pad); }
-.rail-divider { align-self: center; width: 45%; height: 1px; margin: 4px 0; background: #ffffff20; }
+.rail-divider { align-self: center; flex: 0 0 1px; width: 45%; margin: 3px 0; background: #ffffff20; }
 .rail-tools { flex: 0 0 auto; display: grid; gap: 2px; margin-top: auto; padding: 6px var(--rail-pad) 0; }
 body .spine :is(.tab-btn,.rail-tools button) {
   position: relative; z-index: 1; border: 0; border-radius: 999px; display: flex; flex: none;
   align-items: center; gap: 9px; width: 100%; height: var(--rail-item); margin: 0; padding: 0;
   overflow: hidden; white-space: nowrap; line-height: 1; text-align: left;
-  color: #d8d6d9; background: transparent; box-shadow: none;
+  color: #d8d6d9; background: transparent; box-shadow: none; transition: background-color .12s;
 }
 .spine .tab-label { flex: 0 0 auto; font-size: 14px; font-weight: 500; }
 .spine :is(.tab-label,.rail-wordmark) { opacity: 0; }
-.rail-icon { display: grid; flex: 0 0 var(--rail-item); place-items: center; pointer-events: none; }
+.rail-icon { display: grid; flex: 0 0 var(--rail-icon-column); place-items: center; pointer-events: none; }
 .rail-icon svg { width: 19px; height: 19px; }
 .theme-glyph { font: 400 22px/1 sans-serif; }
 .rail-indicator {
@@ -134,6 +142,7 @@ body .spine :is(.tab-btn,.rail-tools button) {
 .spine[data-marker] .rail-indicator { visibility: visible; }
 body .spine:not([data-marker]) .tab-btn.active { background: var(--rail-fill); box-shadow: var(--rail-glow); }
 body .spine .tab-btn.active { color: #301d19; }
+body .spine[data-marker] .tab-btn.active { background: transparent; box-shadow: none; }
 body .spine button:focus-visible { outline: 2px solid #ffd0bd; outline-offset: 2px; }
 .rail-tip { position: absolute; z-index: 2; left: calc(100% + 7px); top: var(--tip-y,0px); padding: 7px 11px;
   border-radius: 8px; width: max-content; color: #fff; background: #272629; font-size: 13px;
@@ -141,12 +150,17 @@ body .spine button:focus-visible { outline: 2px solid #ffd0bd; outline-offset: 2
 .rail-tip::before { content: ""; position: absolute; left: -3px; top: calc(50% - 3px); width: 6px; height: 6px; background: inherit; transform: rotate(45deg); }
 .rail-tip.visible { opacity: 1; transform: translate(0,-50%); }
 @media (min-width: 781px) {
+  body .spine .rail-routes > .tab-btn { width: calc(100% - 2 * var(--rail-pad)); margin-inline: var(--rail-pad); }
   body .spine[data-expanded="true"] { width: var(--rail-open); }
   .spine[data-expanded="true"] :is(.tab-label,.rail-wordmark) { opacity: 1; }
   .spine[data-expanded="true"] #rail-expand svg { transform: scaleX(-1); }
   body { background: var(--frame); }
   body main { background: var(--bg); border-radius: 28px; margin: 12px 12px 12px 8px; }
   .views { padding: 5px clamp(15px,2vw,32px) 84px; --views-base-pb: 84px; }
+}
+@media (min-width: 781px) and (max-height: 600px) {
+  body .spine { margin-block: 6px; padding-block: 4px; --rail-gap: 2px; --rail-item: clamp(26px, calc((100dvh - 78px) / 14), 36px); }
+  .rail-brand .trackr-monogram { font-size: 28px; }
 }
 .overview-grid { display: grid; gap: 15px; grid-template-columns: repeat(12,minmax(0,1fr)); align-items: stretch; }
 .overview-grid > .card { min-width: 0; padding: clamp(18px,1.75vw,30px); margin: 0; }
@@ -284,8 +298,10 @@ body :is(.ledger-form,.contribution-form,.log-payment-form,.settings-row,.filter
 }
 .ledger-form label, .contribution-form label { color: var(--ink-soft); font-weight: 500; }
 body .type-toggle { background: var(--surface-muted); border-radius: 999px; padding: 4px; gap: 4px; }
-body .type-btn { min-height: 42px; border-radius: 999px; }
+body .type-btn { min-height: 42px; border-radius: 999px; transition: box-shadow .12s; }
 body .type-btn.active { background: var(--binder); color: var(--on-binder); }
+#entry-form .credit.active [data-icon] { color: var(--credit-on-binder); }
+#entry-form .debit.active [data-icon] { color: var(--debit-on-binder); }
 #entry-form .amount-label { display: block; margin: 20px 0; }
 #entry-form #entry-amount { min-height: 65px; background: transparent; border-width: 0 0 1px; border-radius: 0; padding-inline: 0; font-size: 40px; font-weight: 500; letter-spacing: -.055em; }
 #entry-form .stamp-btn { margin-top: 11px; min-height: 46px; border-radius: 999px; }
@@ -343,7 +359,7 @@ body #auth-overlay {
     box-shadow: 0 4px 16px #19191c20, inset 0 1px 0 #ffffff0d;
   }
   .spine :is(.rail-brand,.rail-tools,.rail-divider,.rail-tip,.rail-desktop-word), body .spine .tab-btn[data-sub] { display: none; }
-  .rail-scroll { overflow: visible; }
+  .rail-scroll { display: contents; }
   .rail-routes { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: var(--dock-gap); padding: 4px var(--rail-pad); }
   .rail-indicator { width: calc((100% - 2 * var(--rail-pad) - 4 * var(--dock-gap)) / 5); border-radius: 22px; }
   body .spine .tab-btn { justify-content: center; flex-direction: column; gap: 3px; border-radius: 22px; }
@@ -409,24 +425,24 @@ body #auth-overlay {
 @keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes theme-reveal { from { clip-path: circle(0px at var(--reveal-x) var(--reveal-y)); } to { clip-path: circle(var(--reveal-radius) at var(--reveal-x) var(--reveal-y)); } }
 @keyframes rail-icon-lift {
-  0% { transform: scale(1); }
-  35% { transform: translateY(-1px) scale(1.22) rotate(-9deg); }
-  68% { transform: translateY(-1px) scale(1.17) rotate(5deg); }
-  100% { transform: translateY(-1px) scale(1.13); }
+  0%, 100% { transform: none; }
+  35% { transform: translateY(-1px) rotate(-9deg); }
+  68% { transform: rotate(5deg); }
 }
 @keyframes nav-page-enter {
   from { opacity: .52; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (min-width: 781px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .spine button:hover .rail-icon { animation: rail-icon-lift .35s ease-out forwards; }
+  .spine .rail-icon { scale: var(--rail-zoom,1); transition: scale .14s ease-out; }
+  .spine button:hover .rail-icon { animation: rail-icon-lift .32s ease-out; }
+  .spine button:focus-visible .rail-icon { scale: max(1.2, var(--rail-zoom,1)); }
   .spine button:active .rail-icon { scale: .9; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .spine[data-glide] .rail-indicator { transition: transform .29s cubic-bezier(.22,.78,.2,1); }
   .spine .rail-tip { transition: opacity .12s ease-out, transform .15s ease-out; }
   .spine :is(.tab-label,.rail-wordmark) { transition: opacity .15s ease; }
-  .spine .rail-icon { transition: scale .12s ease; }
   body .view.active:not(#view-home):not(#view-more), body :is(.more-sub,#more-menu).active { animation: nav-page-enter .23s cubic-bezier(.2,.75,.25,1); }
   body :is(#view-home,#view-more).active { animation: none; }
   .overview-grid :is(.btn-pill,.panel-link) { transition: transform .14s, background-color .14s; }

@@ -998,12 +998,23 @@
   const rail = document.querySelector('.spine');
   const railRoutes = document.getElementById('rail-routes');
   const railScroll = rail.querySelector('.rail-scroll');
+  const railIndicator = railRoutes.querySelector('.rail-indicator');
 
   function placeRailMarker(){
     const button = railRoutes.querySelector('.active');
     if (!button || !button.offsetWidth) return;
-    railRoutes.style.setProperty('--rail-x', button.offsetLeft + 'px');
-    railRoutes.style.setProperty('--rail-y', button.offsetTop + 'px');
+    const box = button.getBoundingClientRect();
+    const container = railRoutes.getBoundingClientRect();
+    railRoutes.style.setProperty('--rail-x', (box.left - container.left) + 'px');
+    railRoutes.style.setProperty('--rail-y', (box.top - container.top) + 'px');
+    let clip = '';
+    if (desktopMql.matches && railScroll.scrollHeight > railScroll.clientHeight && railScroll.contains(button)) {
+      const scroller = railScroll.getBoundingClientRect();
+      const top = Math.max(0, scroller.top - box.top);
+      const bottom = Math.max(0, box.bottom - scroller.bottom);
+      if (top || bottom) clip = 'inset(' + top + 'px 0 ' + bottom + 'px round 999px)';
+    }
+    railIndicator.style.clipPath = clip;
     rail.toggleAttribute('data-marker', true);
   }
   function syncRailSelection(animate = false){
@@ -1021,13 +1032,59 @@
       next.classList.add('active');
       next.setAttribute('aria-current', 'page');
     }
-    placeRailMarker();
-    if (desktopMql.matches) {
-      const top = next.offsetTop;
-      const bottom = top + next.offsetHeight;
-      if (top < railScroll.scrollTop) railScroll.scrollTop = top - 6;
-      else if (bottom > railScroll.scrollTop + railScroll.clientHeight) railScroll.scrollTop = bottom - railScroll.clientHeight + 6;
+    if (desktopMql.matches && railScroll.contains(next)) {
+      const button = next.getBoundingClientRect();
+      const scroller = railScroll.getBoundingClientRect();
+      if (button.top < scroller.top) railScroll.scrollTop += button.top - scroller.top - 4;
+      else if (button.bottom > scroller.bottom) railScroll.scrollTop += button.bottom - scroller.bottom + 4;
     }
+    placeRailMarker();
+  }
+  function bindRailZoom(buttons){
+    const motion = matchMedia('(min-width: 781px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+    let pointerY = null, frame = 0, wheelTimer = 0, wheelPulse = false;
+    function paint(){
+      frame = 0;
+      // Measure the stationary hit targets before changing any of their icons.
+      const boxes = buttons.map(button => button.getBoundingClientRect());
+      boxes.forEach((box, i) => {
+        const distance = Math.abs(pointerY - box.top - box.height / 2);
+        const near = pointerY === null || !box.height ? 0 : Math.max(0, 1 - distance / (box.height * 1.7));
+        const weight = near * near * (3 - 2 * near);
+        const zoom = weight ? (1 + weight * (wheelPulse ? .58 : .48)).toFixed(3) : '';
+        if (buttons[i].style.getPropertyValue('--rail-zoom') !== zoom) buttons[i].style.setProperty('--rail-zoom', zoom);
+      });
+      // Start the settling interval after the wheel response has reached a rendered frame.
+      if (wheelPulse && !wheelTimer) {
+        wheelTimer = setTimeout(() => { wheelPulse = false; wheelTimer = 0; schedule(); }, 150);
+      }
+    }
+    function schedule(){ if (!frame) frame = requestAnimationFrame(paint); }
+    function reset(){
+      pointerY = null;
+      wheelPulse = false;
+      clearTimeout(wheelTimer);
+      wheelTimer = 0;
+      schedule();
+    }
+    function follow(event){
+      if (!motion.matches || event.pointerType === 'touch') return;
+      pointerY = event.clientY;
+      schedule();
+    }
+    rail.addEventListener('pointermove', follow, {passive:true});
+    rail.addEventListener('pointerleave', reset);
+    rail.addEventListener('pointercancel', reset);
+    rail.addEventListener('wheel', event => {
+      if (!motion.matches || event.ctrlKey) return;
+      clearTimeout(wheelTimer);
+      wheelTimer = 0;
+      wheelPulse = true;
+      follow(event);
+    }, {passive:true});
+    railScroll.addEventListener('scroll', () => { if (pointerY !== null) schedule(); }, {passive:true});
+    motion.addEventListener('change', reset);
+    window.addEventListener('blur', reset);
   }
   function bindRail(){
     const toggle = document.getElementById('rail-expand');
@@ -1055,14 +1112,20 @@
       tip.textContent = button.getAttribute('aria-label');
       tip.classList.add('visible');
     }
-    rail.querySelectorAll('button').forEach(button => {
+    const buttons = [...rail.querySelectorAll('button')];
+    bindRailZoom(buttons);
+    buttons.forEach(button => {
       button.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(button); });
       button.addEventListener('pointerleave', hideTip);
       button.addEventListener('focus', () => { if (button.matches(':focus-visible')) showTip(button); });
       button.addEventListener('blur', hideTip);
     });
     rail.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
-    railScroll.addEventListener('scroll', hideTip, {passive: true});
+    railScroll.addEventListener('scroll', () => {
+      hideTip();
+      rail.removeAttribute('data-glide');
+      placeRailMarker();
+    }, {passive: true});
     railRoutes.addEventListener('click', event => {
       const button = event.target.closest('.tab-btn');
       if (button) switchTab(button.dataset.tab, button.dataset.sub);
@@ -1097,7 +1160,7 @@
     const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
     const profileName = currentUser?.user_metadata?.full_name;
     const firstName = typeof profileName === 'string' ? profileName.trim().split(/\s+/)[0] : '';
-    const titles = { home: firstName ? greeting + ', ' + firstName : greeting, insights:'Insights', add:'Add Entry', reports:'Reports', more:'More' };
+    const titles = { home: firstName ? greeting + ', ' + firstName : greeting, insights:'Insights', add:editingId ? 'Edit Entry' : 'Add Entry', reports:'Reports', more:'More' };
     setText('page-title', section?.querySelector('h2')?.textContent || titles[tabName] || '');
   }
   function pushNavState(tabName, sub){
@@ -1906,15 +1969,22 @@
     return true;
   }
   function resetEntryDateDefault(){ document.getElementById('entry-date').value = toLocalDateStr(new Date()); }
+  function selectEntryType(type){
+    for (const button of document.querySelectorAll('#entry-form .type-btn')) {
+      const selected = button.dataset.type === type;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    }
+    document.getElementById('entry-type').value = type;
+    populateEntryCategorySelect(type);
+  }
 
   function startEditTransaction(id){
     const t = transactions.find(x=>x.id===id); if(!t) return;
     editingId = id;
     entryAtOpen = ledgerSync.normalize('transactions',t);
     switchTab('add');
-    document.querySelectorAll('#entry-form .type-btn').forEach(b=> b.classList.toggle('active', b.dataset.type===t.type));
-    document.getElementById('entry-type').value = t.type;
-    populateEntryCategorySelect(t.type);
+    selectEntryType(t.type);
     const catSelect = document.getElementById('entry-category');
     if(![...catSelect.options].some(o=>o.value===t.category)){
       const opt = document.createElement('option'); opt.value = t.category; opt.textContent = `${t.category} (no longer in list)`;
@@ -1938,21 +2008,19 @@
   }
   function cancelEdit(){
     editingId = null;
+    if (document.getElementById('view-add').classList.contains('active')) setText('page-title', 'Add Entry');
     document.getElementById('entry-form').reset();
     document.querySelector('.stamp-btn').textContent = 'Save Entry';
     document.getElementById('cancel-edit-link').style.display = 'none';
-    document.querySelectorAll('#entry-form .type-btn').forEach(b=> b.classList.toggle('active', b.dataset.type==='income'));
-    document.getElementById('entry-type').value = 'income';
-    populateEntryCategorySelect('income');
+    selectEntryType('income');
     populateEntryAccountSelect();
     if(typeof populateHistoryFilterAccountSelect==='function') populateHistoryFilterAccountSelect();
     resetEntryDateDefault();
   }
   function goToAdd(type){
+    if (editingId) cancelEdit();
     switchTab('add');
-    document.querySelectorAll('#entry-form .type-btn').forEach(b=> b.classList.toggle('active', b.dataset.type===type));
-    document.getElementById('entry-type').value = type;
-    populateEntryCategorySelect(type);
+    selectEntryType(type);
   }
 
   async function handleAddEntry(e){
@@ -6455,10 +6523,7 @@
     document.getElementById('qa-money-out').addEventListener('click', ()=> goToAdd('expense'));
 
     document.querySelectorAll('#entry-form .type-btn').forEach(btn=>{
-      btn.addEventListener('click', ()=>{
-        document.querySelectorAll('#entry-form .type-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active');
-        document.getElementById('entry-type').value = btn.dataset.type; populateEntryCategorySelect(btn.dataset.type);
-      });
+      btn.addEventListener('click', ()=> selectEntryType(btn.dataset.type));
     });
     document.getElementById('entry-form').addEventListener('submit', handleAddEntry);
     document.getElementById('cancel-edit-link').addEventListener('click', cancelEdit);
