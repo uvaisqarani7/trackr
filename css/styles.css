@@ -160,14 +160,7 @@
   .btn-black{ background:var(--binder); color:#FFFFFF; }
   .btn-outline{ background:#fff; color:var(--ink); border:1.5px solid var(--line); box-shadow:none; }
   .btn-outline:hover{ background:var(--bg); }
-  .btn-danger{ background:var(--debit); color:#fff; }
-  /* Add Debit needs a solid fill like Add Credit, using the same --debit color already shown
-     on debit amounts everywhere else - not a separate class from .btn-danger though, since
-     "record an expense" isn't a destructive action semantically, just happens to share the
-     same color token. White text passes contrast on light theme's --debit, but NOT on Dark/
-     Crimson's lighter coral tones (checked: ~2.6:1) - those two themes override the text
-     color to the theme's own --bg (a guaranteed-dark color) further below, which does pass. */
-  .btn-debit{ background:var(--debit); color:#fff; }
+  .btn-danger, .btn-debit{ background:var(--debit); color:var(--on-binder); }
   /* Reset Everything gets its own visually distinct card (a tinted border/background, not just
      another button stacked under Backup/Restore) so its irreversibility reads clearly before
      anyone taps it, rather than looking like one more routine settings action. */
@@ -509,7 +502,7 @@
   #budget-watch-list .budget-cat-left{ flex-basis:100%; }
   .budget-cat-name{ font-weight:700; font-size:13.5px; }
   .budget-limit-input{ display:flex; align-items:center; gap:6px; }
-  .budget-limit-input input{ width:90px; padding:6px 9px; border:1.5px solid var(--line); border-radius:8px; background:#fff; font-size:16px; }
+  .budget-limit-input input{ width:90px; padding:6px 9px; border:1.5px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); font-size:16px; }
   .budget-bar-track{ height:8px; background:#fff; border-radius:999px; overflow:hidden; margin-bottom:7px; box-shadow:inset 0 1px 2px rgba(15,23,42,.06); }
   .budget-bar-fill{ height:100%; border-radius:999px; transition:width .3s ease; }
   .budget-row-meta{ font-size:11.5px; color:var(--ink-soft); font-weight:600; }
@@ -579,8 +572,6 @@
   .type-toggle{ display:flex; gap:10px; margin-bottom:20px; background:var(--bg); border-radius:14px; padding:5px; }
   .type-btn{ flex:1; padding:11px 8px; border:none; border-radius:10px; background:none; font-size:13.5px; font-weight:700; color:var(--ink-soft); display:flex; align-items:center; justify-content:center; gap:6px; transition:background .12s, color .12s, box-shadow .12s; }
   .type-btn.active{ background:#fff; color:var(--ink); box-shadow:var(--shadow-sm); }
-  .type-btn.credit.active{ color:var(--credit); }
-  .type-btn.debit.active{ color:var(--debit); }
   .ledger-form label{ display:block; font-size:12.5px; color:var(--ink-soft); margin-bottom:16px; font-weight:700; }
   .ledger-form input, .ledger-form select{ display:block; width:100%; max-width:100%; min-width:0; margin-top:7px; padding:11px 12px; border:1.5px solid var(--line); border-radius:12px; font-size:16px; background:#fff; color:var(--ink); }
   .stamp-btn{ width:100%; padding:13px; justify-content:center; font-size:14.5px; }
@@ -615,9 +606,9 @@
   .history-filters-panel{ display:flex; flex-direction:column; gap:10px; margin-top:12px; }
   .history-filters-panel.collapsed{ display:none; }
   .history-filters-toggle{ position:relative; }
-  .filter-count-badge{ display:inline-flex; align-items:center; justify-content:center; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:var(--link); color:#fff; font-size:10.5px; font-weight:700; line-height:1; }
+  .filter-count-badge{ display:inline-flex; align-items:center; justify-content:center; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:var(--link); color:var(--on-binder); font-size:10.5px; font-weight:700; line-height:1; }
   .filter-inline-label{ display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--ink-soft); font-weight:600; flex:1 1 140px; min-width:0; max-width:100%; }
-  .filter-inline-label input{ flex:1; min-width:0; max-width:100%; padding:9px 12px; border:1.5px solid var(--line); border-radius:10px; background:#fff; font-family:'Roboto Mono',monospace; color:var(--ink); }
+  .filter-inline-label input{ flex:1; min-width:0; max-width:100%; padding:9px 12px; border:1.5px solid var(--line); border-radius:10px; background:var(--card); font-family:'Roboto Mono',monospace; color:var(--ink); }
   /* Below the panel's own mobile/desktop split (see wireHistoryFilters in js/app.js) - each
      inline label (Min/Max amount, From/To date) becomes the sole occupant of its row instead of
      sharing one with a sibling. flex:1 1 140px + min-width:0 on the label and min-width:0 on its
@@ -697,7 +688,7 @@
   .cat-drag-handle:active{ cursor:grabbing; }
   .cat-col form{ display:flex; gap:8px; margin-top:14px; }
   .cat-col form input{ flex:1; padding:9px 12px; border:1.5px solid var(--line); border-radius:10px; background:var(--bg); }
-  .cat-col form button{ background:var(--binder); color:#FFFFFF; border:none; padding:9px 16px; border-radius:10px; font-weight:700; font-size:13px; }
+  .cat-col form button{ background:var(--binder); color:var(--on-binder); border:none; padding:9px 16px; border-radius:10px; font-weight:700; font-size:13px; }
 
   /* Colour picker grid (round "category ordering + colour") - 30 swatches from js/app.js's
      CAT_SWATCHES, rendered inside #color-picker-overlay's .search-overlay-body. 6 columns keeps
@@ -799,10 +790,10 @@
      without scrolling (Issue 1, round 2): the widest layouts need the SHORTEST keys, not the
      tallest. 44px is the floor Issue 2 asked to stay at or above for a comfortable touch target. */
   .calc-key{ height:44px; border:none; border-radius:12px; background:var(--bg); color:var(--ink); font-size:18px; font-weight:700; display:flex; align-items:center; justify-content:center; transition:background .1s; }
-  .calc-key:active{ background:var(--line); }
+  .calc-key:active{ filter:brightness(.92); }
   .calc-key-fn{ color:var(--ink-soft); font-size:15px; }
-  .calc-key-op{ background:var(--binder); color:#FFFFFF; }
-  .calc-key-eq{ background:var(--credit); color:#FFFFFF; }
+  .calc-key-op{ background:var(--binder); color:var(--on-binder); }
+  .calc-key-eq{ background:var(--credit); color:var(--on-binder); }
 
   #calc-tab-emi label{ display:block; font-size:12.5px; font-weight:700; color:var(--ink-soft); margin-bottom:12px; }
   #calc-tab-emi input, #calc-tab-emi select{ display:block; width:100%; margin-top:4px; padding:9px 12px; border:1.5px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); font-size:14px; }
@@ -879,361 +870,6 @@
   #loading-overlay img{ width:64px; height:64px; animation: loadPulse 1.4s ease-in-out infinite; }
   #loading-overlay .loading-text{ font-size:13.5px; font-weight:700; color:var(--ink-soft); letter-spacing:.3px; }
   @keyframes loadPulse{ 0%,100%{ transform:scale(1); opacity:1; } 50%{ transform:scale(1.08); opacity:.7; } }
-
-  /* ---------- Dark mode ---------- */
-  body[data-theme="dark"]{
-    color-scheme:dark;
-    --bg:#0B1220;
-    --card:#141B2D;
-    --ink:#E8ECF6;
-    --ink-soft:#8B95AC;
-    --line:#232C42;
-    --credit:#22C55E;
-    --debit:#F87171;
-    --gold:#FBBF24;
-    --link:#60A5FA;
-    --goal:#C084FC;
-    --binder:#2563EB;
-    --binder-light:#3B82F6;
-    --shadow:0 1px 2px rgba(0,0,0,.35), 0 8px 20px rgba(0,0,0,.35);
-    --shadow-sm:0 1px 2px rgba(0,0,0,.35), 0 4px 12px rgba(0,0,0,.45);
-    --shadow-glass:0 1px 2px rgba(0,0,0,.35), 0 12px 28px rgba(0,0,0,.40);
-    --shadow-fab:0 8px 22px rgba(0,0,0,.55);
-    --shadow-nav:0 -4px 20px rgba(0,0,0,.35);
-  }
-  body[data-theme="dark"] .spine{ background:rgba(20,27,45,.82); border-right-color:var(--line); }
-  body[data-theme="dark"] .bottom-nav{ background:rgba(20,27,45,.82); border-top-color:var(--line); }
-  body[data-theme="dark"] .topbar{ background:rgba(11,18,32,.74); border-bottom-color:var(--line); }
-  body[data-theme="dark"] .icon-circle{ background:rgba(32,41,64,.78); border-color:rgba(255,255,255,.07); }
-  body[data-theme="dark"] .card-glass{ background:rgba(32,41,64,.55); border-color:rgba(255,255,255,.07); }
-  body[data-theme="dark"] .stamp-overlay .stamp{ background:rgba(20,27,45,.8); }
-  body[data-theme="dark"] .data-table tr:hover{ background:rgba(255,255,255,.04); }
-  body[data-theme="dark"] .ledger-form input, body[data-theme="dark"] .ledger-form select,
-  body[data-theme="dark"] .filter-row select, body[data-theme="dark"] .search-input,
-  body[data-theme="dark"] .period-inputs input, body[data-theme="dark"] .budget-limit-input input,
-  body[data-theme="dark"] .log-payment-form input, body[data-theme="dark"] .log-payment-form select, body[data-theme="dark"] .cat-col form input,
-  body[data-theme="dark"] .settings-row input, body[data-theme="dark"] .btn-outline,
-  body[data-theme="dark"] .filter-inline-label input,
-  body[data-theme="dark"] .contribution-form input{
-    background:#1A2336; border-color:var(--line); color:var(--ink);
-  }
-  body[data-theme="dark"] .more-row, body[data-theme="dark"] .summary-box, body[data-theme="dark"] .insight-note,
-  body[data-theme="dark"] .log-payment-form, body[data-theme="dark"] .contribution-form{
-    background:var(--card);
-  }
-  body[data-theme="dark"] .progress-track, body[data-theme="dark"] .breakdown-track,
-  body[data-theme="dark"] .budget-bar-track, body[data-theme="dark"] .debt-bar-track,
-  body[data-theme="dark"] .goal-bar-track{ background:#0E1626; }
-  body[data-theme="dark"] .ring-period-btn.active,
-  body[data-theme="dark"] .type-btn.active,
-  body[data-theme="dark"] .segmented button.active{
-    background:#28344E; color:#FFFFFF; box-shadow:var(--shadow-sm);
-  }
-  body[data-theme="dark"] .type-btn.credit.active{ color:#4ADE80; }
-  body[data-theme="dark"] .type-btn.debit.active{ color:#F87171; }
-  body[data-theme="dark"] .btn-debit{ color:var(--bg); }
-
-  /* ---------- Crimson theme ----------
-     Token system built from the 4 specified colors (deep navy-black bg, charcoal card, crimson
-     accent, off-white ink), then everything else derived deliberately rather than defaulted:
-     - --debit is a warm coral-orange (#FF7A59), NOT the crimson accent. The brief specifically
-       flagged that #df0139 sits close to a typical expense-red, and money-leaving-your-account
-       must never look like "just a themed button" - shifting debit ~330° away in hue (magenta-
-       red accent vs orange-coral debit) keeps them visually unambiguous at a glance, verified via
-       WCAG contrast (6.4:1 against --bg) so it also reads clearly as text, not just as a swatch.
-     - --binder (primary CTA/FAB/active-nav-tab color) IS the exact crimson - that's where the
-       brief's "CTAs, active states, key highlights" language actually belongs. It is NOT used as
-       the background for segmented/type-btn "active" pills, though: white text on crimson passes
-       AA (5:1), but credit/debit-tinted text on crimson does not (checked: ~2:1) - those pills
-       keep the same neutral-charcoal-fill pattern Dark/Mounty already use, with credit/debit text
-       colors layered on top, so financial figures stay legible everywhere they appear.
-     - --ink-soft, --line, and every surface tone below were picked and checked against both --bg
-       and --card (4.5:1+ for text roles) rather than eyeballed, since this is a financial app
-       where every number has to stay readable, not just look right in a screenshot.
-     - No background photo/decoration (unlike Mounty) - matte and flat by design, so glass/blur
-       stays confined to the same signature surfaces already used for every theme (nav chrome via
-       .spine/.bottom-nav/.topbar, .icon-circle, and the handful of .card-glass hero cards) rather
-       than spreading blur across scrollable list content. */
-  body[data-theme="crimson"]{
-    color-scheme:dark;
-    --bg:#1E1E27;
-    --card:#28242A;
-    --ink:#E2E2E2;
-    --ink-soft:#9A97A0;
-    --line:#3A363E;
-    --credit:#3DDC84;
-    --debit:#FF7A59;
-    --gold:#F5B942;
-    --link:#FF5C8A;
-    --goal:#B98BFF;
-    --binder:#DF0139;
-    --binder-light:#FF2D63;
-    --shadow:0 1px 2px rgba(0,0,0,.35), 0 8px 20px rgba(0,0,0,.35);
-    --shadow-sm:0 1px 2px rgba(0,0,0,.35), 0 4px 12px rgba(0,0,0,.45);
-    --shadow-glass:0 1px 2px rgba(0,0,0,.35), 0 12px 28px rgba(0,0,0,.40);
-    --shadow-fab:0 8px 22px rgba(0,0,0,.55);
-    --shadow-nav:0 -4px 20px rgba(0,0,0,.35);
-  }
-  body[data-theme="crimson"] .spine{ background:rgba(38,34,42,.82); border-right-color:var(--line); }
-  body[data-theme="crimson"] .bottom-nav{ background:rgba(38,34,42,.82); border-top-color:var(--line); }
-  body[data-theme="crimson"] .topbar{ background:rgba(30,28,35,.74); border-bottom-color:var(--line); }
-  body[data-theme="crimson"] .icon-circle{ background:rgba(48,43,50,.78); border-color:rgba(255,255,255,.07); }
-  body[data-theme="crimson"] .card-glass{ background:rgba(40,36,42,.58); border-color:rgba(255,255,255,.08); }
-  body[data-theme="crimson"] .stamp-overlay .stamp{ background:rgba(30,27,34,.82); }
-  body[data-theme="crimson"] .data-table tr:hover{ background:rgba(255,255,255,.04); }
-  body[data-theme="crimson"] .ledger-form input, body[data-theme="crimson"] .ledger-form select,
-  body[data-theme="crimson"] .filter-row select, body[data-theme="crimson"] .search-input,
-  body[data-theme="crimson"] .period-inputs input, body[data-theme="crimson"] .budget-limit-input input,
-  body[data-theme="crimson"] .log-payment-form input, body[data-theme="crimson"] .log-payment-form select, body[data-theme="crimson"] .cat-col form input,
-  body[data-theme="crimson"] .settings-row input, body[data-theme="crimson"] .btn-outline,
-  body[data-theme="crimson"] .filter-inline-label input,
-  body[data-theme="crimson"] .contribution-form input{
-    background:#2A252D; border-color:var(--line); color:var(--ink);
-  }
-  body[data-theme="crimson"] .more-row, body[data-theme="crimson"] .summary-box, body[data-theme="crimson"] .insight-note,
-  body[data-theme="crimson"] .log-payment-form, body[data-theme="crimson"] .contribution-form{
-    background:var(--card);
-  }
-  body[data-theme="crimson"] .progress-track, body[data-theme="crimson"] .breakdown-track,
-  body[data-theme="crimson"] .budget-bar-track, body[data-theme="crimson"] .debt-bar-track,
-  body[data-theme="crimson"] .goal-bar-track{ background:#17151B; }
-  body[data-theme="crimson"] .ring-period-btn.active,
-  body[data-theme="crimson"] .type-btn.active,
-  body[data-theme="crimson"] .segmented button.active{
-    background:#3A2E33; color:#FFFFFF; box-shadow:var(--shadow-sm);
-  }
-  body[data-theme="crimson"] .type-btn.credit.active{ color:var(--credit); }
-  body[data-theme="crimson"] .type-btn.debit.active{ color:var(--debit); }
-  body[data-theme="crimson"] .btn-debit{ color:var(--bg); }
-  body[data-theme="crimson"] .bottom-nav .tab-btn.active{ color:var(--binder); }
-
-  /* ---------- Type-scale calibration findings (Webline, v48-v50, retired) ----------
-     Webline (the pixel-console theme) measured how VT323/Press Start 2P actually render
-     compared to Inter, at real sizes, on a real device. The theme itself is gone, but these
-     numbers were expensive to derive (two separate Playwright measurement passes across two
-     rounds) and may be useful again if any future theme ever mixes display faces with Inter:
-       - Cap-height ratio, measured by rendering 'M' in each face across an 8-34px sweep and
-         reading back actualBoundingBoxAscent/Descent from canvas text metrics, then a
-         least-squares fit: Inter ~0.695, Press Start 2P (pixel face) ~0.887, VT323 (mono face)
-         ~0.572. To make a face's rendered cap-height match Inter's own for a given nominal
-         size N: pixel_px = N * (0.695/0.887) = N * 0.784; mono_px = N * (0.695/0.572) = N * 1.215.
-       - The pixel-face ratio (0.784) held up on a real device. The mono-face ratio (1.215) did
-         NOT - cap-height alone missed VT323's much heavier stroke weight and wider per-
-         character advance width, both of which dominate how "big" a full string of real
-         (mostly lowercase, numeral-heavy) text actually reads at a glance. Re-measured by
-         rendering 5 real strings in Inter (at real app-context sizes) and in VT323 across a
-         candidate sweep, side by side, and finding the size at which VT323 stopped reading as
-         visually larger - not a formula applied blind, an actual side-by-side comparison. All 5
-         strings converged independently on the same ratio: mono_px = N * 0.84 (not 1.215). */
-
-  /* ---------- Black theme ----------
-     Strict monochrome dark theme - pure black and grey chrome, no hues in nav/topbar/cards/body
-     text/Save Entry/chevrons/dividers/backgrounds. NOT a recolour of Dark (which is navy-tinted
-     with a blue accent) - every chrome token below is a true grey or pure white/black so it
-     reads as a genuinely different theme sitting next to Dark in the picker, not a variant of it.
-     Structurally identical to every other theme here (same selectors, same component list).
-     Round 1 shipped --credit/--debit as pure white/grey (no colour at all). Real-device testing
-     found pure monochrome fails on scannability - round 2 reintroduces colour, but ONLY where it
-     carries meaning: category identity (categoryColorBlack() in js/app.js) and credit/debit
-     polarity (these two lines). Both still live as ordinary custom properties, so a future
-     decision to change them again is still a one-line edit here, nothing else.
-     --warning is new this round - the 80-99.99%-of-budget amber state (see .budget-bar-fill.warn
-     below); --debit doubles as the 100%+ state deliberately, the same red as an overspent
-     category IS an over-budget category.
-     --binder (primary CTA/FAB/active-nav-tab colour) stays pure white, inverted from every other
-     theme - the reference design's defining move, and explicitly NOT the same token as --credit
-     even though both are bright: --binder drives ordinary chrome (Save Entry, the FAB, active nav
-     tab) which stays monochrome per the brief, while --credit is reserved for the credit/debit
-     pair specifically. Every existing rule that pairs background:var(--binder) with a hardcoded
-     color:#FFFFFF (.btn-black, .spine .tab-btn.active, .bottom-nav .tab-btn.fab, .cat-col form
-     button) would otherwise render white text on a white button, so each gets a Black-specific
-     override below flipping the text to black - the same "override the hardcoded text colour
-     when the token's lightness flips" pattern Dark/Crimson already use for .btn-debit (see line
-     ~695/767 above), just applied to the primary-button token instead of the debit one. */
-  body[data-theme="black"]{
-    color-scheme:dark;
-    --bg:#000000;
-    --card:#121212;
-    --ink:#FFFFFF;
-    --ink-soft:#A0A0A0;
-    --line:#2A2A2A;
-    --credit:#3FB950;
-    --debit:#F85149;
-    --warning:#D29922;
-    --avatar-letter:#0B0B0B;
-    --gold:#C8C8C8;
-    --link:#B0B0B0;
-    --goal:#E0E0E0;
-    --binder:#FFFFFF;
-    --binder-light:#E8E8E8;
-    --shadow:0 1px 2px rgba(0,0,0,.5), 0 8px 20px rgba(0,0,0,.5);
-    --shadow-sm:0 1px 2px rgba(0,0,0,.5), 0 4px 12px rgba(0,0,0,.55);
-    --shadow-glass:0 1px 2px rgba(0,0,0,.5), 0 12px 28px rgba(0,0,0,.5);
-    --shadow-fab:0 8px 22px rgba(0,0,0,.6);
-    --shadow-nav:0 -4px 20px rgba(0,0,0,.5);
-  }
-  /* Add Credit / Add Debit (Home quick actions) - the ONE place .btn-black/.btn-debit's usual
-     binder-white/debit-red styling gets overridden to the CREDIT colour specifically, so the two
-     buttons read as a green/red pair rather than "primary" vs "disabled". Targeted by id, not by
-     class, because .btn-black/.btn-debit are shared with unrelated buttons (Save Entry, Save
-     Debt, the debt-kind toggle...) that must stay on the ordinary --binder/--debit chrome tokens. */
-  body[data-theme="black"] #qa-money-in{ background:var(--credit); }
-  /* Round 3 briefly capped these to 180px on desktop so the solid green/red pair wouldn't occupy
-     as much area as the wide desktop card gave them - round 4 reverses that: the cap left dead
-     space and unbalanced the Net Balance card, so both buttons fill the card width as an equal
-     pair on every breakpoint again, exactly as they did before round 3 (colours unchanged). */
-  body[data-theme="black"] .spine{ background:rgba(18,18,18,.9); border-right-color:var(--line); }
-  body[data-theme="black"] .bottom-nav{ background:rgba(18,18,18,.9); border-top-color:var(--line); }
-  body[data-theme="black"] .topbar{ background:rgba(0,0,0,.82); border-bottom-color:var(--line); }
-  body[data-theme="black"] .icon-circle{ background:rgba(28,28,28,.85); border-color:rgba(255,255,255,.08); }
-  body[data-theme="black"] .card-glass{ background:rgba(28,28,28,.6); border-color:rgba(255,255,255,.08); }
-  body[data-theme="black"] .stamp-overlay .stamp{ background:rgba(0,0,0,.82); }
-  body[data-theme="black"] .data-table tr:hover{ background:rgba(255,255,255,.04); }
-  /* #backup-nag-banner's border is a hardcoded rgba(245,158,11,...) amber INLINE style in
-     index.html itself (shared markup, not a per-theme CSS rule - every other theme shows this
-     same amber too), the one hardcoded hue found anywhere in the app chrome that Black's
-     screenshots actually surface. Every other theme keeps it (out of scope - not a Black-specific
-     rule to touch there), but under Black's "no hues anywhere" requirement this needed a theme
-     override - and needs !important specifically, because an inline style="border:..." always
-     beats an external stylesheet selector regardless of specificity (confirmed the hard way on
-     this exact element type before - see the retired Webline "Reduce Animations" row's own
-     history for the same lesson). */
-  body[data-theme="black"] #backup-nag-banner{ border-color:rgba(255,255,255,.25) !important; }
-  /* Same class of hardcoded-hue leak as the banner above, but in CSS this time rather than an
-     inline style: these badges pair a THEME-REACTIVE text colour (var(--credit)/--debit/--gold)
-     with a HARDCODED translucent rgba(22,163,74/220,38,38/245,158,11,...) background tint that
-     never changes per theme. Round 1 (pure monochrome) neutralized these to plain white/grey
-     tints; round 2 tints them to actually match the now-real credit/debit/warning colours the
-     text itself uses, instead of leaving a mismatched grey tint under coloured text. */
-  body[data-theme="black"] .txdetail-badge.credit,
-  body[data-theme="black"] .schedule-status.paid{ background:rgba(63,185,80,.16); }
-  body[data-theme="black"] .txdetail-badge.debit,
-  body[data-theme="black"] .schedule-status.overdue,
-  body[data-theme="black"] .reminder-status.overdue{ background:rgba(248,81,73,.16); }
-  body[data-theme="black"] .reminder-status.upcoming{ background:rgba(210,153,34,.18); }
-  body[data-theme="black"] .danger-zone{ background:rgba(248,81,73,.06); border-color:rgba(248,81,73,.3); }
-  /* 2.2c (round 1): over-budget/overdue/alert states shared var(--debit) with ordinary debit
-     text under pure monochrome, so white+underline gave them their own signal. Round 2: colour
-     is back and --debit IS red now, so these states get the same red as any other debit/overdue
-     figure - the underline workaround is no longer needed and is dropped, matching how a real
-     "something needs attention" state reads once red actually means something again. */
-  body[data-theme="black"] .budget-row-meta.over,
-  body[data-theme="black"] .overdue-tag,
-  body[data-theme="black"] .reminder-key-figure.alert{
-    color:var(--debit);
-  }
-  /* Issue 3 (round 3): one settled/pending/neutral rule applied everywhere these figures appear.
-     GREEN = settled (Total Paid/Total Received, already var(--credit) inline - unchanged).
-     RED = not yet settled (Total Pending, already var(--debit) inline - unchanged; Outstanding
-     Debt and Owed to You were previously white and green respectively - the exact "same concept,
-     two treatments" inconsistency this fixes).
-     WHITE = totals/neutral facts (Total Committed was already unstyled - unchanged; Savings
-     Goals was previously var(--goal), a distinct lavender-ish accent, not white).
-     #receivable-summary-amount and #goals-summary-amount need !important - both carry an inline
-     style="color:..." in index.html (shared markup, read by every theme), which always beats an
-     external stylesheet selector regardless of specificity. #debt-summary-amount has no inline
-     colour to begin with, so plain specificity is enough for it. */
-  body[data-theme="black"] #debt-summary-amount,
-  body[data-theme="black"] #receivable-summary-amount{
-    color:var(--debit) !important;
-  }
-  /* Issue 4 (round 4) CORRECTION: round 3 placed Savings Goals in the white/neutral group - wrong,
-     this tile shows the amount already saved, which is exactly as "settled" as Total Paid/Total
-     Received elsewhere, so it takes the same credit green treatment instead. */
-  body[data-theme="black"] #goals-summary-amount{
-    color:var(--credit) !important;
-  }
-  /* Issue 4 (round 4): the Savings Goals page's own overview card had the same saved/remaining
-     figures and progress fill all riding on --goal (a neutral lavender/grey accent with no
-     settled/pending meaning), rather than the green/red pair used everywhere else. #goalsov-
-     total-saved and #goalsov-overall-fill carry inline style="color/background:var(--goal)" in
-     index.html (shared markup), hence !important; #goalsov-total-remaining has no inline colour to
-     begin with, so plain specificity is enough for it. */
-  body[data-theme="black"] #goalsov-total-saved{
-    color:var(--credit) !important;
-  }
-  body[data-theme="black"] #goalsov-total-remaining{
-    color:var(--debit);
-  }
-  body[data-theme="black"] #goalsov-overall-fill{
-    background:var(--credit) !important;
-  }
-  /* Net Balance/Net Worth/Net (Reports) already have a pre-existing, cross-theme .negative rule
-     (.balance-amount.negative / .mono-num.negative / .summary-box .mono-num.negative all resolve
-     to var(--debit)) that every OTHER theme keeps relying on unchanged. Under Black specifically,
-     these three are "totals" per the rule above, not pending/debit figures, and must stay white
-     even when the underlying number is negative - overridden by ID, which already outranks the
-     class-only base rules on specificity, no !important needed. */
-  body[data-theme="black"] #home-balance.negative,
-  body[data-theme="black"] #networth-amount.negative,
-  body[data-theme="black"] #report-net.negative{
-    color:var(--ink);
-  }
-  /* Issue 1 (round 4) used to override .activity-sub-note's flex-grow here, scoped to Black theme's
-     History rows only. That scoping is what let the identical defect keep recurring elsewhere
-     (Light/Dark/Crimson's own History, the category-detail popup, global search) for another two
-     rounds - the base .activity-sub-note rule itself now carries this fix unconditionally (see its
-     own comment), so this override is redundant and removed rather than left as dead, misleading
-     weight. */
-  body[data-theme="black"] .ledger-form input, body[data-theme="black"] .ledger-form select,
-  body[data-theme="black"] .filter-row select, body[data-theme="black"] .search-input,
-  body[data-theme="black"] .period-inputs input, body[data-theme="black"] .budget-limit-input input,
-  body[data-theme="black"] .log-payment-form input, body[data-theme="black"] .log-payment-form select, body[data-theme="black"] .cat-col form input,
-  body[data-theme="black"] .settings-row input, body[data-theme="black"] .btn-outline,
-  body[data-theme="black"] .filter-inline-label input,
-  body[data-theme="black"] .contribution-form input{
-    background:#1C1C1C; border-color:var(--line); color:var(--ink);
-  }
-  body[data-theme="black"] .more-row, body[data-theme="black"] .summary-box, body[data-theme="black"] .insight-note,
-  body[data-theme="black"] .log-payment-form, body[data-theme="black"] .contribution-form{
-    background:var(--card);
-  }
-  body[data-theme="black"] .progress-track, body[data-theme="black"] .breakdown-track,
-  body[data-theme="black"] .budget-bar-track, body[data-theme="black"] .debt-bar-track,
-  body[data-theme="black"] .goal-bar-track{ background:#1C1C1C; }
-  body[data-theme="black"] .ring-period-btn.active,
-  body[data-theme="black"] .type-btn.active,
-  body[data-theme="black"] .segmented button.active{
-    background:#2A2A2A; color:#FFFFFF; box-shadow:var(--shadow-sm);
-  }
-  body[data-theme="black"] .type-btn.credit.active{ color:var(--credit); }
-  body[data-theme="black"] .type-btn.debit.active{ color:var(--debit); }
-  body[data-theme="black"] .btn-debit{ color:var(--bg); }
-  body[data-theme="black"] .btn-danger{ color:var(--bg); }
-  body[data-theme="black"] .bottom-nav .tab-btn.active{ color:var(--binder); }
-  /* Inverted-button text flip - see the comment above body[data-theme="black"] for why these
-     exist: every one of these hardcodes color:#FFFFFF against background:var(--binder), which is
-     now white too. */
-  body[data-theme="black"] .btn-black,
-  body[data-theme="black"] .spine .tab-btn.active,
-  body[data-theme="black"] .bottom-nav .tab-btn.fab,
-  body[data-theme="black"] .cat-col form button,
-  body[data-theme="black"] .calc-key-op,
-  body[data-theme="black"] #calc-fab{
-    color:#000000;
-  }
-  /* Issue 2 (round 5): a fifth instance of the exact same background:var(--binder) + hardcoded
-     color:#fff pairing above, missed from the original audit - the "Update available" banner's
-     icon circle (#sw-update-banner .update-banner-icon in index.html). Its download glyph is an
-     inline SVG (see icon() in js/app.js) drawn with stroke="currentColor", so it inherits
-     whatever `color` the circle around it resolves to - under every other theme that's a dark
-     --binder circle with a legible white glyph, but under Black, --binder is white too, so the
-     glyph was rendering white-on-white: a blank circle, invisible until the banner actually
-     appears (which only happens mid-update, easy to miss in screenshot-only verification - this
-     is what real-device testing caught). Needs !important: color:#fff is an INLINE style on this
-     element in index.html (shared markup, read by every theme), which always beats an external
-     stylesheet selector regardless of specificity - the same lesson every other inline-style fix
-     in this file has needed. */
-  body[data-theme="black"] .update-banner-icon{
-    color:#000000 !important;
-  }
-  /* 2.2a: the +/- sign and a weight difference are the only distinction between credit and
-     debit under Black (no colour difference beyond white-vs-grey) - .activity-amt already
-     carries the +/- via its own markup and a flat font-weight:700 for both; this drops expense
-     rows specifically to 600 so credit reads very slightly heavier, matching the brief exactly. */
-  body[data-theme="black"] .activity-amt.expense{ font-weight:600; }
-  body[data-theme="black"] .summary-box.debit .mono-num{ font-weight:600; }
-  body[data-theme="black"] .mono-num.negative{ font-weight:600; }
 
   .theme-toggle{ width:46px; height:26px; border-radius:999px; background:var(--line); border:none; position:relative; padding:0; flex-shrink:0; transition:background .15s; }
   .theme-toggle .theme-toggle-thumb{ position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:var(--shadow-sm); transition:transform .18s; }
@@ -1465,7 +1101,7 @@
        value rather than a constant, a percentage-based hidden position no longer reliably
        cleared the viewport for every message length. */
     transform:translateX(-50%) translateY(160px);
-    display:flex; align-items:center; gap:12px; background:var(--debit); color:#fff;
+    display:flex; align-items:center; gap:12px; background:var(--debit); color:var(--on-binder);
     padding:12px 16px; border-radius:14px; box-shadow:var(--shadow); font-size:13.5px; font-weight:600;
     /* Hugs its own content instead of a fixed near-full-width box - a short message (e.g. "PIN
        reset — you're back in.") was leaving visibly empty space, since every toast used to claim
@@ -1491,5 +1127,5 @@
   @media (prefers-reduced-motion: reduce){ #app-toast{ transition:none; } }
   #app-toast.show{ transform:translateX(-50%) translateY(0); }
   #app-toast.info{ background:var(--binder); }
-  #app-toast-close{ background:none; border:none; color:#fff; opacity:.8; font-size:18px; line-height:1; padding:0; flex-shrink:0; }
+  #app-toast-close{ background:none; border:none; color:inherit; font-size:18px; line-height:1; padding:0; flex-shrink:0; }
   #app-toast-close:hover{ opacity:1; }

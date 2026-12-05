@@ -25,6 +25,8 @@
     arrowDown: '<line x1="7" y1="7" x2="17" y2="17"/><polyline points="16 7 17 16 8 16"/>',
     file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
     more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+    history: '<path d="M3 11a9 9 0 1 1 2.6 7.4"/><path d="M3 4v7h7"/><path d="M12 7v5l3 2"/>',
+    sidebar: '<rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M8.5 4v16m5-11 3 3-3 3"/>',
     sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/>',
     bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
     x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -647,25 +649,11 @@
     if(!categories || !Array.isArray(categories.income) || !Array.isArray(categories.expense)) categories = defaultCategories();
     if(!settings || typeof settings !== 'object') settings = { currency:'₹' };
     if(!settings.currency) settings.currency = '₹';
-    if(!settings.theme) settings.theme = 'light';
-    // Purply was retired and replaced by Webline in the same picker slot. applyTheme() also
-    // redirects a live "purply" value to "light" in memory (belt-and-braces for any call site that
-    // still hands it a stale value, e.g. restoring an old backup file), but that redirect alone
-    // never touches what's on disk - every future load would silently re-derive "light" from
-    // "purply" forever without this ever being visible as a real, inspectable settings value. Runs
-    // right here, synchronously, before applyTheme() is ever called for the first time this load
-    // (see startAppForUser()/init() below) - as early as this app's architecture ever applies a
-    // theme, i.e. before the very first Webline/Purply-relevant paint, not merely "eventually".
-    // saveSettings() is local-storage-only (no cloud sync - theme is explicitly per-device), so
-    // this is safe to persist unconditionally, signed in or not.
-    if(settings.theme==='purply'){ settings.theme = 'light'; await saveSettings(); }
-    // Webline (the pixel-console theme) was retired in turn and replaced by Black in the same
-    // picker slot - same one-time-redirect mechanism as the purply migration directly above, run
-    // right here for the same reason: before applyTheme() is ever called for the first time this
-    // load, so a device with "webline" already saved never renders unstyled or flashes stale
-    // Webline chrome before landing on Black, and the persisted value is corrected on disk (not
-    // just redirected in memory) so this redirect only ever needs to run once per device.
-    if(settings.theme==='webline'){ settings.theme = 'black'; await saveSettings(); }
+    const appearance = normalizeTheme(settings.theme);
+    if (settings.theme !== appearance) {
+      settings.theme = appearance;
+      await saveSettings();
+    }
     // Dismissal state for notification items the user has already reviewed - device-local, same
     // as every other entry in settings (theme, hideBalances, etc.), not synced to the cloud.
     // That's a deliberate call, not an oversight: these are purely "have I already looked at this
@@ -1007,12 +995,173 @@
     await finishConfirmedReset(userId);
   }
 
-  function renderTabUI(tabName){
-    document.querySelectorAll('.tab-btn').forEach(b=> b.classList.toggle('active', b.dataset.tab===tabName));
-    document.querySelectorAll('.view').forEach(v=> v.classList.remove('active'));
-    document.getElementById('view-'+tabName).classList.add('active');
-    const titles = { home:'Home', insights:'Insights', add:'Add Entry', reports:'Reports', more:'More' };
-    setText('page-title', titles[tabName] || '');
+  const rail = document.querySelector('.spine');
+  const railRoutes = document.getElementById('rail-routes');
+  const railScroll = rail.querySelector('.rail-scroll');
+  const railIndicator = railRoutes.querySelector('.rail-indicator');
+
+  function placeRailMarker(){
+    const button = railRoutes.querySelector('.active');
+    if (!button || !button.offsetWidth) return;
+    const box = button.getBoundingClientRect();
+    const container = railRoutes.getBoundingClientRect();
+    railRoutes.style.setProperty('--rail-x', (box.left - container.left) + 'px');
+    railRoutes.style.setProperty('--rail-y', (box.top - container.top) + 'px');
+    let clip = '';
+    if (desktopMql.matches && railScroll.scrollHeight > railScroll.clientHeight && railScroll.contains(button)) {
+      const scroller = railScroll.getBoundingClientRect();
+      const top = Math.max(0, scroller.top - box.top);
+      const bottom = Math.max(0, box.bottom - scroller.bottom);
+      if (top || bottom) clip = 'inset(' + top + 'px 0 ' + bottom + 'px round 999px)';
+    }
+    railIndicator.style.clipPath = clip;
+    rail.toggleAttribute('data-marker', true);
+  }
+  function syncRailSelection(animate = false){
+    const tab = document.querySelector('.view.active').id.slice(5);
+    const section = tab === 'more' && desktopMql.matches
+      ? document.querySelector('#view-more .more-sub.active')?.id : null;
+    const buttons = [...railRoutes.querySelectorAll('.tab-btn')];
+    const next = buttons.find(b => b.dataset.sub && 'more-sub-' + b.dataset.sub === section)
+      || buttons.find(b => b.dataset.tab === tab && !b.dataset.sub);
+    const previous = railRoutes.querySelector('.active');
+    rail.toggleAttribute('data-glide', animate && rail.hasAttribute('data-marker'));
+    if (previous !== next) {
+      previous?.classList.remove('active');
+      previous?.removeAttribute('aria-current');
+      next.classList.add('active');
+      next.setAttribute('aria-current', 'page');
+    }
+    if (desktopMql.matches && railScroll.contains(next)) {
+      const button = next.getBoundingClientRect();
+      const scroller = railScroll.getBoundingClientRect();
+      if (button.top < scroller.top) railScroll.scrollTop += button.top - scroller.top - 4;
+      else if (button.bottom > scroller.bottom) railScroll.scrollTop += button.bottom - scroller.bottom + 4;
+    }
+    placeRailMarker();
+  }
+  function bindRailZoom(buttons){
+    const motion = matchMedia('(min-width: 781px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+    let pointerY = null, frame = 0, wheelTimer = 0, wheelPulse = false;
+    function paint(){
+      frame = 0;
+      // Measure the stationary hit targets before changing any of their icons.
+      const boxes = buttons.map(button => button.getBoundingClientRect());
+      boxes.forEach((box, i) => {
+        const distance = Math.abs(pointerY - box.top - box.height / 2);
+        const near = pointerY === null || !box.height ? 0 : Math.max(0, 1 - distance / (box.height * 1.7));
+        const weight = near * near * (3 - 2 * near);
+        const zoom = weight ? (1 + weight * (wheelPulse ? .58 : .48)).toFixed(3) : '';
+        if (buttons[i].style.getPropertyValue('--rail-zoom') !== zoom) buttons[i].style.setProperty('--rail-zoom', zoom);
+      });
+      // Start the settling interval after the wheel response has reached a rendered frame.
+      if (wheelPulse && !wheelTimer) {
+        wheelTimer = setTimeout(() => { wheelPulse = false; wheelTimer = 0; schedule(); }, 150);
+      }
+    }
+    function schedule(){ if (!frame) frame = requestAnimationFrame(paint); }
+    function reset(){
+      pointerY = null;
+      wheelPulse = false;
+      clearTimeout(wheelTimer);
+      wheelTimer = 0;
+      schedule();
+    }
+    function follow(event){
+      if (!motion.matches || event.pointerType === 'touch') return;
+      pointerY = event.clientY;
+      schedule();
+    }
+    rail.addEventListener('pointermove', follow, {passive:true});
+    rail.addEventListener('pointerleave', reset);
+    rail.addEventListener('pointercancel', reset);
+    rail.addEventListener('wheel', event => {
+      if (!motion.matches || event.ctrlKey) return;
+      clearTimeout(wheelTimer);
+      wheelTimer = 0;
+      wheelPulse = true;
+      follow(event);
+    }, {passive:true});
+    railScroll.addEventListener('scroll', () => { if (pointerY !== null) schedule(); }, {passive:true});
+    motion.addEventListener('change', reset);
+    window.addEventListener('blur', reset);
+  }
+  function bindRail(){
+    const toggle = document.getElementById('rail-expand');
+    const tip = rail.querySelector('.rail-tip');
+    const preference = 'trackr.sidebar.expanded';
+    const hideTip = () => tip.classList.remove('visible');
+    function setExpanded(expanded){
+      rail.dataset.expanded = String(expanded);
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.setAttribute('aria-label', expanded ? 'Collapse sidebar' : 'Expand sidebar');
+      hideTip();
+    }
+    let expanded = false;
+    try { expanded = localStorage.getItem(preference) === 'true'; } catch {}
+    setExpanded(expanded);
+    toggle.addEventListener('click', () => {
+      const next = toggle.getAttribute('aria-expanded') !== 'true';
+      setExpanded(next);
+      try { localStorage.setItem(preference, String(next)); } catch {}
+    });
+    function showTip(button){
+      if (!desktopMql.matches || rail.dataset.expanded === 'true') return;
+      const rect = button.getBoundingClientRect();
+      tip.style.setProperty('--tip-y', (rect.top + rect.height / 2 - rail.getBoundingClientRect().top) + 'px');
+      tip.textContent = button.getAttribute('aria-label');
+      tip.classList.add('visible');
+    }
+    const buttons = [...rail.querySelectorAll('button')];
+    bindRailZoom(buttons);
+    buttons.forEach(button => {
+      button.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(button); });
+      button.addEventListener('pointerleave', hideTip);
+      button.addEventListener('focus', () => { if (button.matches(':focus-visible')) showTip(button); });
+      button.addEventListener('blur', hideTip);
+    });
+    rail.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+    railScroll.addEventListener('scroll', () => {
+      hideTip();
+      rail.removeAttribute('data-glide');
+      placeRailMarker();
+    }, {passive: true});
+    railRoutes.addEventListener('click', event => {
+      const button = event.target.closest('.tab-btn');
+      if (button) switchTab(button.dataset.tab, button.dataset.sub);
+    });
+    desktopMql.addEventListener('change', () => { hideTip(); syncRailSelection(); });
+    if ('ResizeObserver' in window) new ResizeObserver(placeRailMarker).observe(railRoutes);
+    else window.addEventListener('resize', placeRailMarker);
+    syncRailSelection();
+  }
+  function renderTabUI(tabName, subName = null){
+    const destination = document.getElementById('view-' + tabName);
+    if (!destination) return;
+    const previous = document.querySelector('.view.active');
+    const section = tabName === 'more' && subName ? document.getElementById('more-sub-' + subName) : null;
+    const previousSection = document.querySelector('#view-more .more-sub.active');
+    if (previous !== destination || (tabName === 'more' && previousSection !== section)) {
+      document.querySelector('.views').scrollTop = 0;
+    }
+    if (previous !== destination) {
+      previous?.classList.remove('active');
+      destination.classList.add('active');
+    }
+    if (tabName === 'more') {
+      document.getElementById('more-menu').classList.toggle('active', !section);
+      if (previousSection !== section) {
+        previousSection?.classList.remove('active');
+        section?.classList.add('active');
+      }
+    }
+    syncRailSelection(true);
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const profileName = currentUser?.user_metadata?.full_name;
+    const firstName = typeof profileName === 'string' ? profileName.trim().split(/\s+/)[0] : '';
+    const titles = { home: firstName ? greeting + ', ' + firstName : greeting, insights:'Insights', add:editingId ? 'Edit Entry' : 'Add Entry', reports:'Reports', more:'More' };
+    setText('page-title', section?.querySelector('h2')?.textContent || titles[tabName] || '');
   }
   function pushNavState(tabName, sub){
     const newState = { tab: tabName, sub: sub || null };
@@ -1020,17 +1169,9 @@
     if(cur && cur.tab===newState.tab && cur.sub===newState.sub) return; // avoid redundant duplicate entries
     history.pushState(newState, '', '');
   }
-  function switchTab(tabName){
-    renderTabUI(tabName);
-    if(tabName==='more') renderMoreMenuState();
-    pushNavState(tabName, null);
-  }
-  function goToMoreSub(tabName, subName){
-    renderTabUI(tabName);
-    if(tabName==='more'){
-      if(subName) renderMoreSubState(subName); else renderMoreMenuState();
-    }
-    pushNavState(tabName, tabName==='more' ? (subName||null) : null);
+  function switchTab(tabName, subName = null){
+    renderTabUI(tabName, subName);
+    pushNavState(tabName, tabName === 'more' ? subName : null);
   }
 
   function getRingRangeDates(range){
@@ -1056,7 +1197,7 @@
     const segments = top.map(e=>({ name:e.cat, amt:e.amt, pct: e.amt/total*100, color: categoryColor(e.cat) }));
     if(rest.length>0){
       const restAmt = rest.reduce((s,e)=>s+e.amt,0);
-      segments.push({ name:'Other', amt:restAmt, pct: restAmt/total*100, color:'#94A3B8' });
+      segments.push({ name:'Other', grouped:true, amt:restAmt, pct: restAmt/total*100, color:'#94A3B8' });
     }
     return { segments, total };
   }
@@ -1071,9 +1212,7 @@
     function pt(angleDeg, radius){ return [cx+radius*Math.cos(toRad(angleDeg)), cy+radius*Math.sin(toRad(angleDeg))]; }
 
     let svg = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">`;
-    const themeNow = document.body.getAttribute('data-theme');
-    const trackColor = themeNow==='dark' ? '#232C42' : (themeNow==='crimson' ? '#17151B' : (themeNow==='black' ? '#1C1C1C' : '#E2E8F0'));
-    svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${trackColor}" stroke-width="${strokeW}"/>`;
+    svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${strokeW}"/>`;
     let cursor = 0; const labels = []; let hitAreas = '';
     segments.forEach((seg,i)=>{
       const sweep = (seg.pct/100)*availableDeg;
@@ -1110,19 +1249,19 @@
     const expenseTx = transactions.filter(t=>t.type==='expense' && t.date>=start && t.date<=end);
     const { segments, total } = buildRingSegments(expenseTx);
     const onSliceClick = (seg)=>{
-      const matchingTx = seg.name==='Other'
+      const matchingTx = seg.grouped
         ? expenseTx.filter(t=> !segments.slice(0,-1).some(s=>s.name===t.category))
         : expenseTx.filter(t=> t.category===seg.name);
       openCategoryDetail(seg.name, `${fmt(seg.amt)} this ${label.toLowerCase()}`, matchingTx);
     };
-    renderRing('ring-wrap', segments, `Spent this ${label}`, fmt(total), segments.length ? onSliceClick : null);
+    window.trackrOverview.spending(segments, total, fmt, onSliceClick);
     renderRing('insights-ring-wrap', segments, `Spent this ${label}`, fmt(total), segments.length ? onSliceClick : null);
-    // Desktop-only side panel next to Home's own ring (see .ring-with-breakdown in styles.css) -
-    // harmless to always populate even though it's hidden on mobile via CSS, same as how
-    // renderRing above already renders into both ring-wraps unconditionally.
     renderBreakdownList('insights-breakdown-list', expenseTx, total);
-    renderBreakdownList('home-breakdown-list', expenseTx, total);
-    document.querySelectorAll('.ring-period-btn[data-range]').forEach(b=> b.classList.toggle('active', b.dataset.range===ringRange));
+    document.querySelectorAll('.ring-period-btn[data-range]').forEach(button => {
+      const active = button.dataset.range === ringRange;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
   }
   function renderBreakdownList(containerId, expenseTx, total){
     const container = document.getElementById(containerId);
@@ -1435,7 +1574,13 @@
   function renderHomeBalance(){
     const netBalance = sumByType(transactions,'income') - sumByType(transactions,'expense');
     const masked = !!(settings.hideBalances && !balancesRevealed);
-    setText('home-balance', masked ? maskAmount(fmt(netBalance)) : fmt(netBalance));
+    const amountElement = document.getElementById('home-balance');
+    const nextAmount = masked ? maskAmount(fmt(netBalance)) : fmt(netBalance);
+    if (amountElement.textContent !== nextAmount && !masked && amountElement.animate &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      amountElement.animate([{opacity: .7, transform: 'translateY(3px)'}, {opacity: 1, transform: 'none'}], {duration: 200});
+    }
+    amountElement.textContent = nextAmount;
     // Every call here is a confirmed-ready render (this only ever runs once real local/cloud data
     // is in memory) - clearing the skeleton placeholder is safe and idempotent every time.
     document.getElementById('home-balance').classList.remove('skeleton');
@@ -1445,15 +1590,18 @@
     const today = toLocalDateStr(new Date()); const monthPrefix = today.slice(0,7);
     const monthTx = transactions.filter(t=>t.date.startsWith(monthPrefix));
     const monthIncome = sumByType(monthTx,'income'); const monthExpense = sumByType(monthTx,'expense');
-    const creditedLabel = monthIncome>0 ? `${fmt(monthIncome)} credited` : 'Nothing credited yet';
-    const creditedEl = document.getElementById('home-month-income-label');
-    setText('home-month-income-label', (masked && monthIncome>0) ? `${maskAmount(fmt(monthIncome))} credited` : creditedLabel);
-    creditedEl.classList.toggle('masked-amount', masked && monthIncome>0);
-    const pct = monthIncome>0 ? Math.min(100, monthExpense/monthIncome*100) : (monthExpense>0?100:0);
-    const fill = document.getElementById('home-progress-fill');
-    fill.style.width = pct+'%';
-    fill.style.background = pct>=100 ? 'var(--debit)' : (pct>=80 ? 'var(--gold)' : 'var(--binder)');
-    setText('home-progress-spent', `Spent ${fmt(monthExpense)}`);
+    setText('home-month-income-label', masked ? maskAmount(fmt(monthIncome)) : fmt(monthIncome));
+    setText('home-progress-spent', masked ? maskAmount(fmt(monthExpense)) : fmt(monthExpense));
+    const usage = monthIncome > 0 ? Math.round(monthExpense / monthIncome * 100) : null;
+    setText('month-usage-label', masked ? 'Hidden' : usage === null ? 'No income recorded' : usage + '%');
+    document.getElementById('month-usage-bar').style.width = (masked || usage === null ? 0 : Math.min(100, usage)) + '%';
+    setText('month-entry-count', String(monthTx.length));
+    window.trackrOverview.balance(transactions, masked, fmt);
+  }
+  function renderFocusGoal(){
+    const active = goals.find(goal => goalRemaining(goal) > 0.004);
+    const goal = active || goals[0];
+    window.trackrOverview.focusGoal(goal, goal ? goalSaved(goal) : 0, goal ? goalRemaining(goal) : 0, fmt);
   }
   function renderNetWorth(){
     const row = document.getElementById('networth-row'); if(!row) return;
@@ -1472,7 +1620,7 @@
   }
   function renderHomeActivity(){
     const container = document.getElementById('home-activity-list'); container.innerHTML='';
-    const list = [...transactions].sort((a,b)=> b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0,8);
+    const list = [...transactions].sort((a,b)=> b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0,4);
     if(list.length===0){ container.innerHTML = '<p class="empty-note">No entries yet. Add your first one.</p>'; return; }
     const today = toLocalDateStr(new Date());
     const yest = toLocalDateStr(new Date(Date.now()-86400000));
@@ -1483,56 +1631,26 @@
         const h = document.createElement('div'); h.className='activity-group-label'; h.textContent=group; container.appendChild(h);
         lastGroup = group;
       }
-      container.appendChild(buildActivityRow(t, false, false));
-    });
-  }
-  function renderHomeCatGrid(){
-    const container = document.getElementById('home-cat-grid'); container.innerHTML='';
-    const today = toLocalDateStr(new Date()); const monthPrefix = today.slice(0,7);
-    const monthExpense = transactions.filter(t=>t.type==='expense' && t.date.startsWith(monthPrefix));
-    const map={}; monthExpense.forEach(t=> map[t.category]=(map[t.category]||0)+t.amount);
-    const total = Object.values(map).reduce((a,b)=>a+b,0);
-    const top = Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,4);
-    if(top.length===0){ container.innerHTML = '<p class="empty-note">No spending logged this month yet.</p>'; return; }
-    top.forEach(([cat,amt])=>{
-      const pct = total ? Math.round(amt/total*100) : 0;
-      const color = categoryColor(cat);
-      const cell = document.createElement('div'); cell.className='cat-grid-cell clickable-row';
-      cell.innerHTML = `<div class="cat-grid-top"><span class="cat-amt mono-num">${fmt(amt)}</span><span class="cat-pct" style="background:${color}1a; color:${color};">${pct}%</span></div><div class="cat-grid-name">${escapeHtml(cat)}</div><span class="cat-badge sm" style="${catBadgeStyle(cat, color)}">${categoryInitial(cat)}</span>`;
-      cell.addEventListener('click', ()=>{
-        const catTx = monthExpense.filter(t=>t.category===cat);
-        openCategoryDetail(cat, `${fmt(amt)} this month`, catTx);
+      const row = buildActivityRow(t, false, false);
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
+      row.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); row.click(); }
       });
-      container.appendChild(cell);
+      container.appendChild(row);
     });
   }
-
   let appToastTimer = null;
-  // Docks a fixed toast/banner just above whatever's pinned to the very bottom of the viewport
-  // (the bottom-nav on mobile), or a flat margin from the viewport bottom where there's no
-  // bottom-nav (desktop, which uses the .spine sidebar instead). This replaced an earlier
-  // top-anchored-plus-reserved-space approach: pushing the scrollable content down only ever
-  // affects whatever's at the very TOP of that content, so if the page was scrolled elsewhere,
-  // the toast still sat directly over whatever was currently there - confirmed directly by
-  // reproducing it (overlapped the Restore Backup/Reset Everything buttons on a scrolled More
-  // page). The zone just above the bottom-nav never has scrollable page content in it regardless
-  // of scroll position, so anchoring here removes the whole class of bug instead of re-tuning the
-  // same broken model. Re-measured every time something is shown, so a mobile<->desktop resize or
-  // the bottom-nav's own height changing in between is picked up automatically.
-  function positionAboveBottomNav(el, margin){
-    const nav = document.querySelector('.bottom-nav');
-    const navVisible = nav && getComputedStyle(nav).display !== 'none';
-    // window.innerHeight is the layout viewport, which on iOS Safari can be taller than what's
-    // actually on screen while the address bar is showing (the same gap min-height:100vh used to
-    // fall into - see the html,body/body rules in styles.css). visualViewport.height tracks the
-    // ACTUALLY-visible area live as the toolbar shows/hides/the keyboard opens, so anchoring
-    // against it (falling back to innerHeight where visualViewport isn't available) keeps this
-    // glued to the real screen edge instead of a sometimes-larger layout viewport's edge.
-    const viewportBottom = window.visualViewport
-      ? window.visualViewport.height + window.visualViewport.offsetTop
-      : window.innerHeight;
-    const bottomOffset = navVisible ? (viewportBottom - nav.getBoundingClientRect().top + margin) : margin;
-    el.style.bottom = Math.round(bottomOffset) + 'px';
+  function positionAtViewportBottom(el, margin) {
+    const viewport = window.visualViewport;
+    const keyboardInset = viewport ? Math.max(0, innerHeight - viewport.height - viewport.offsetTop) : 0;
+    if (desktopMql.matches) {
+      el.style.bottom = 'calc(' + (Math.ceil(keyboardInset) + margin) + 'px + env(safe-area-inset-bottom))';
+    } else {
+      // The phone dock is in the flex layout. Its actual top includes its safe-area margin.
+      const dockInset = innerHeight - rail.getBoundingClientRect().top;
+      el.style.bottom = (Math.ceil(Math.max(dockInset, keyboardInset)) + margin) + 'px';
+    }
   }
   // Bottom-anchoring alone isn't quite enough either, at one specific edge: if the page is
   // scrolled all the way to its own true end, the LAST bit of real content can already sit close
@@ -1580,7 +1698,7 @@
   function showAppToast(message, type){
     const el = document.getElementById('app-toast');
     document.getElementById('app-toast-msg').textContent = message;
-    positionAboveBottomNav(el, 14);
+    positionAtViewportBottom(el, 14);
     el.classList.toggle('info', type==='info');
     el.classList.add('show');
     // Measured after the message text is set, since a longer message can wrap to a second line
@@ -1670,26 +1788,18 @@
     const canvas = document.getElementById('chart-week-trend');
     if(charts.weekTrend) charts.weekTrend.destroy();
     if(window.Chart){
-      const themeNow2 = document.body.getAttribute('data-theme');
-      const isDark = themeNow2==='dark';
-      const isCrimson = themeNow2==='crimson';
-      const isBlack = themeNow2==='black';
-      const gridColor = isDark ? '#232C42' : (isCrimson ? '#17151B' : (isBlack ? '#2A2A2A' : '#E2E8F0'));
-      const tickColor = isDark ? '#8B95AC' : (isCrimson ? '#9A97A0' : (isBlack ? '#A0A0A0' : '#64748B'));
-      // Chart.js needs a resolved colour string, not a live var() reference, so Black reads the
-      // ACTUAL computed --credit/--debit off the body element rather than holding its own copy
-      // of the hex - the single source of truth for both is css/styles.css's body[data-theme=
-      // "black"] block; changing those two lines is now enough to re-colour this chart too,
-      // nothing here needs editing. Light/Dark/Crimson keep their own literal hex, unchanged.
-      const creditColor = isCrimson ? '#3DDC84' : (isBlack ? getComputedStyle(document.body).getPropertyValue('--credit').trim() : '#16A34A');
-      const debitColor = isCrimson ? '#FF7A59' : (isBlack ? getComputedStyle(document.body).getPropertyValue('--debit').trim() : '#DC2626');
+      const palette = getComputedStyle(document.body);
+      const gridColor = palette.getPropertyValue('--line').trim();
+      const tickColor = palette.getPropertyValue('--ink-soft').trim();
+      const creditColor = palette.getPropertyValue('--credit').trim();
+      const debitColor = palette.getPropertyValue('--debit').trim();
       charts.weekTrend = new Chart(canvas.getContext('2d'), {
         type:'bar',
         data:{ labels, datasets:[
           { label:'Credit', data:incomeData, backgroundColor:creditColor, borderRadius:4 },
           { label:'Debit', data:expenseData, backgroundColor:debitColor, borderRadius:4 }
         ]},
-        options:{ responsive:true, plugins:{ legend:{ position:'bottom', labels:{ font:{family:'Inter', size:11, weight:600}, color:tickColor } } }, scales:{ y:{ beginAtZero:true, grid:{ color:gridColor }, ticks:{ color:tickColor } }, x:{ grid:{ display:false }, ticks:{ color:tickColor } } } }
+        options:{ responsive:true, plugins:{ legend:{ position:'bottom', labels:{ font:{family:'Outfit', size:11, weight:600}, color:tickColor } } }, scales:{ y:{ beginAtZero:true, grid:{ color:gridColor }, ticks:{ color:tickColor } }, x:{ grid:{ display:false }, ticks:{ color:tickColor } } } }
       });
     }
   }
@@ -1725,6 +1835,10 @@
     const list = document.getElementById('upcoming-cashflow-list');
     if(!card || !list) return;
     const items = computeUpcomingCashFlow();
+    window.trackrOverview.upcoming(items, fmt, openUpcomingItemDetail);
+    const schedule = document.getElementById('home-schedule');
+    schedule.dataset.hasItems = String(items.length > 0);
+    schedule.firstChild.textContent = items.length ? 'View schedule ' : 'Manage reminders ';
     if(items.length===0){ card.style.display='none'; return; }
     card.style.display='block';
     setText('upcoming-cashflow-total', fmt(items.reduce((s,i)=>s+i.amount,0)));
@@ -1778,7 +1892,7 @@
   }
   function openUpcomingItemDetail(item){
     if(item.type==='reminder'){
-      goToMoreSub('more','reminders');
+      switchTab('more','reminders');
       startEditReminder(item.id);
     } else if(item.type==='recurring'){
       switchTab('add');
@@ -1855,15 +1969,22 @@
     return true;
   }
   function resetEntryDateDefault(){ document.getElementById('entry-date').value = toLocalDateStr(new Date()); }
+  function selectEntryType(type){
+    for (const button of document.querySelectorAll('#entry-form .type-btn')) {
+      const selected = button.dataset.type === type;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    }
+    document.getElementById('entry-type').value = type;
+    populateEntryCategorySelect(type);
+  }
 
   function startEditTransaction(id){
     const t = transactions.find(x=>x.id===id); if(!t) return;
     editingId = id;
     entryAtOpen = ledgerSync.normalize('transactions',t);
     switchTab('add');
-    document.querySelectorAll('#entry-form .type-btn').forEach(b=> b.classList.toggle('active', b.dataset.type===t.type));
-    document.getElementById('entry-type').value = t.type;
-    populateEntryCategorySelect(t.type);
+    selectEntryType(t.type);
     const catSelect = document.getElementById('entry-category');
     if(![...catSelect.options].some(o=>o.value===t.category)){
       const opt = document.createElement('option'); opt.value = t.category; opt.textContent = `${t.category} (no longer in list)`;
@@ -1887,21 +2008,19 @@
   }
   function cancelEdit(){
     editingId = null;
+    if (document.getElementById('view-add').classList.contains('active')) setText('page-title', 'Add Entry');
     document.getElementById('entry-form').reset();
     document.querySelector('.stamp-btn').textContent = 'Save Entry';
     document.getElementById('cancel-edit-link').style.display = 'none';
-    document.querySelectorAll('#entry-form .type-btn').forEach(b=> b.classList.toggle('active', b.dataset.type==='income'));
-    document.getElementById('entry-type').value = 'income';
-    populateEntryCategorySelect('income');
+    selectEntryType('income');
     populateEntryAccountSelect();
     if(typeof populateHistoryFilterAccountSelect==='function') populateHistoryFilterAccountSelect();
     resetEntryDateDefault();
   }
   function goToAdd(type){
+    if (editingId) cancelEdit();
     switchTab('add');
-    document.querySelectorAll('#entry-form .type-btn').forEach(b=> b.classList.toggle('active', b.dataset.type===type));
-    document.getElementById('entry-type').value = type;
-    populateEntryCategorySelect(type);
+    selectEntryType(type);
   }
 
   async function handleAddEntry(e){
@@ -3374,7 +3493,7 @@
         remapRestoredIds({ transactions, debts, receivables, goals });
         ledgerSync.remember('transactions',transactions);
         ledgerSync.remember('goals',goals);
-        if(!settings.theme) settings.theme = 'light';
+        settings.theme = normalizeTheme(settings.theme);
         // A backup taken before this feature existed won't have these fields at all, and even one
         // that does references transaction ids/categories from the OLD data just replaced above -
         // dismissal state describing data that no longer exists (or, worse, the same id
@@ -3453,7 +3572,7 @@
   function closeNotificationsOverlay(){ hideOverlay('notifications-overlay'); }
   function goToAlertTarget(tab, sub){
     history.back();
-    setTimeout(()=>{ if(sub){ goToMoreSub('more', sub); } else { switchTab(tab); } }, 50);
+    setTimeout(()=> switchTab(sub ? 'more' : tab, sub), 50);
   }
   function renderNotificationsList(){
     const container = document.getElementById('notifications-list'); container.innerHTML='';
@@ -4263,20 +4382,6 @@
     }
   }
 
-  function renderMoreSubState(name){
-    document.getElementById('more-menu').classList.remove('active');
-    document.querySelectorAll('.more-sub').forEach(el=> el.classList.remove('active'));
-    const target = document.getElementById('more-sub-'+name);
-    if(target) target.classList.add('active');
-  }
-  function renderMoreMenuState(){
-    document.getElementById('more-menu').classList.add('active');
-    document.querySelectorAll('.more-sub').forEach(el=> el.classList.remove('active'));
-  }
-  function showMoreSub(name){
-    renderMoreSubState(name);
-    pushNavState('more', name);
-  }
   function backToMoreMenu(){
     // The on-screen Back button always mirrors a real swipe/back-gesture navigation,
     // so the browser history stack and the visible screen never fall out of sync.
@@ -4313,7 +4418,7 @@
     renderNetWorth();
     renderAllRings();
     renderHomeActivity();
-    renderHomeCatGrid();
+    renderFocusGoal();
     renderAccountsHome();
     renderAccountsList();
     renderInsightBanner();
@@ -4387,37 +4492,46 @@
     renderDesktopExtras();
   }
 
-  function applyTheme(theme){
-    if(theme==='sunset' || theme==='mounty' || theme==='reddy') theme = 'crimson';
-    // Sun Light was removed entirely and replaced by Purply, which occupies the same light-theme
-    // picker slot - a device with "sunlight" already saved (from before this round) redirects to
-    // "purply" every time, same mechanism as the sunset/mounty/reddy -> crimson migration above.
-    if(theme==='sunlight') theme = 'purply';
-    // Purply itself was later retired and replaced by Webline in the same picker slot - a device
-    // with "purply" already saved redirects to "light" (purply was a light theme, the closest
-    // match of the three survivors), same one-time-redirect mechanism as both migrations above.
-    // This alone only fixes the in-memory value for THIS call; see loadData() for the persisted,
-    // before-first-paint half of this migration, which is what stops a purply device from ever
-    // re-derailing through this same redirect on every subsequent load.
-    if(theme==='purply') theme = 'light';
-    // Webline (the pixel-console theme, v48-v50) was retired in turn and replaced by Black in the
-    // same picker slot - a device with "webline" already saved redirects to "black" (both are
-    // dark themes, the closest match), same one-time-redirect mechanism as every migration above.
-    // Unlike Webline, Black is a plain CSS palette with no lazy-loaded module/stylesheet and no
-    // mount()/unmount() side effects to reverse - there is deliberately no "deactivateBlack()" or
-    // "activateBlack()" here, just the data-theme attribute below, same as Light/Dark/Crimson.
-    if(theme==='webline') theme = 'black';
-    document.body.setAttribute('data-theme', theme);
-    // Mirrored onto <html> too, not just <body> - see the html{background} rule in styles.css:
-    // a CSS custom property redefined on body[data-theme=X] only cascades to body's own
-    // descendants, never to html (body's ANCESTOR, which doesn't inherit from what's below it).
-    // Without this, any real horizontal overflow anywhere in the app - a native control
-    // rendering wider than its flex container on a specific mobile browser, the kind of bug
-    // that's recurred multiple times in this project - shows the WRONG (or no) background in the
-    // exposed strip regardless of which fix closes the overflow itself this time.
-    document.documentElement.setAttribute('data-theme', theme);
-    const buttons = document.querySelectorAll('#theme-select [data-theme-choice]');
-    buttons.forEach(b=> b.classList.toggle('active', b.getAttribute('data-theme-choice')===theme));
+  function normalizeTheme(theme) {
+    const darkPresets = ['dark', 'crimson', 'black', 'webline', 'sunset', 'mounty', 'reddy'];
+    return darkPresets.includes(theme) ? 'dark' : 'light';
+  }
+
+  function applyTheme(preference) {
+    const theme = normalizeTheme(preference);
+    document.documentElement.dataset.theme = document.body.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0f0f11' : '#f3f3f4';
+    for (const button of document.querySelectorAll('#theme-select [data-theme-choice]')) {
+      const active = button.dataset.themeChoice === theme;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    document.getElementById('rail-theme').setAttribute('aria-label',
+      theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  }
+
+  let appearanceTransition;
+  function changeTheme(theme, trigger) {
+    if (theme === settings.theme) return;
+    settings.theme = theme;
+    void saveSettings();
+    const paint = () => {
+      applyTheme(settings.theme);
+      refreshAll();
+    };
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      paint();
+      return;
+    }
+    appearanceTransition?.skipTransition();
+    const root = document.documentElement;
+    const rect = trigger.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    root.style.setProperty('--reveal-x', x + 'px');
+    root.style.setProperty('--reveal-y', y + 'px');
+    root.style.setProperty('--reveal-radius', Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 'px');
+    appearanceTransition = document.startViewTransition(paint);
   }
 
   /* ---------- Privacy: Hide Balances ---------- */
@@ -6145,32 +6259,52 @@
   }
 
   function bindEvents(){
-    document.querySelectorAll('.tab-btn').forEach(btn=> btn.addEventListener('click', ()=> switchTab(btn.dataset.tab)));
+    bindRail();
     // Scoped to [data-tab] specifically - .link-btn is also used for several buttons that
     // aren't tab-navigation links at all (auth mode toggle, PIN forgot/cancel, etc). Binding
     // this to every .link-btn indiscriminately meant clicking any of those also ran
-    // goToMoreSub(undefined, undefined), which threw inside renderTabUI (getElementById('view-undefined')
+    // switchTab(undefined, undefined), which threw inside renderTabUI (getElementById('view-undefined')
     // is null) after already stripping .active off every view section as a side effect.
-    document.querySelectorAll('.link-btn[data-tab]').forEach(btn=>{
-      btn.addEventListener('click', ()=>{ goToMoreSub(btn.dataset.tab, btn.dataset.sub); });
+    document.querySelectorAll('.link-btn[data-tab], .panel-link[data-tab]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{ switchTab(btn.dataset.tab, btn.dataset.sub); });
     });
-    document.querySelectorAll('.more-row').forEach(btn=> btn.addEventListener('click', ()=> showMoreSub(btn.dataset.sub)));
+    document.querySelectorAll('.more-row').forEach(btn=> btn.addEventListener('click', ()=> switchTab('more', btn.dataset.sub)));
     document.querySelectorAll('[data-back]').forEach(btn=> btn.addEventListener('click', backToMoreMenu));
 
     document.getElementById('bell-btn').addEventListener('click', openNotificationsOverlay);
     document.getElementById('close-notifications-btn').addEventListener('click', ()=> history.back());
     document.getElementById('notifications-overlay').addEventListener('click', (e)=>{ if(e.target.id==='notifications-overlay') history.back(); });
-    document.getElementById('settings-btn').addEventListener('click', ()=>{ goToMoreSub('more', 'settings'); });
-    document.getElementById('profile-btn').addEventListener('click', ()=>{ goToMoreSub('more', 'account'); });
+    document.getElementById('settings-btn').addEventListener('click', ()=>{ switchTab('more', 'settings'); });
+    document.getElementById('profile-btn').addEventListener('click', ()=>{ switchTab('more', 'account'); });
     document.getElementById('backup-nag-now-btn').addEventListener('click', downloadBackup);
     document.getElementById('backup-nag-later-btn').addEventListener('click', dismissBackupNag);
     document.getElementById('app-toast-close').addEventListener('click', hideAppToast);
 
-    document.getElementById('global-search-btn').addEventListener('click', openGlobalSearch);
+    const searchTrigger = document.getElementById('global-search-btn');
+    searchTrigger.addEventListener('click', openGlobalSearch);
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) searchTrigger.querySelector('kbd').textContent = '⌘ K';
+    const viewport = window.visualViewport;
+    if (viewport) {
+      const fitDialogs = () => {
+        const root = document.documentElement.style;
+        root.setProperty('--dialog-height', viewport.height + 'px');
+        root.setProperty('--dialog-top', viewport.offsetTop + 'px');
+      };
+      viewport.addEventListener('resize', fitDialogs);
+      viewport.addEventListener('scroll', fitDialogs);
+      fitDialogs();
+    }
     document.getElementById('close-search-btn').addEventListener('click', ()=> history.back());
     document.getElementById('global-search-input').addEventListener('input', (e)=> renderGlobalSearchResults(e.target.value));
     document.getElementById('search-overlay').addEventListener('click', (e)=>{ if(e.target.id==='search-overlay') history.back(); });
     document.addEventListener('keydown', (e)=>{
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (e.repeat || document.querySelector('.search-overlay.open') ||
+            ['auth-overlay', 'pinlock-overlay', 'loading-overlay'].some(id => document.getElementById(id)?.getClientRects().length)) return;
+        e.preventDefault();
+        openGlobalSearch();
+        return;
+      }
       if(e.key!=='Escape') return;
       if(document.getElementById('search-overlay').classList.contains('open')) history.back();
       else if(document.getElementById('schedule-overlay').classList.contains('open')) history.back();
@@ -6261,33 +6395,11 @@
       if(deleted && document.getElementById('goaldetail-overlay').classList.contains('open')) history.back();
     });
 
-    document.querySelectorAll('#theme-select [data-theme-choice]').forEach(btn=>{
-      btn.addEventListener('click', async ()=>{
-        const newTheme = btn.getAttribute('data-theme-choice');
-        if(settings.theme===newTheme) return;
-        settings.theme = newTheme;
-        await saveSettings();
-        applyTheme(newTheme);
-        // Issue 3 (round 5) root cause: applyTheme() only flips the data-theme attribute, which is
-        // enough on its own for anything driven by CSS custom properties, but every Black-only
-        // colour this project has added since round 3 (category avatars, budget bars, debt/goal
-        // paid-vs-pending text, progress fills...) is computed in JS and baked into a rendered
-        // element's innerHTML/inline style at the moment it was last drawn - it does not react to
-        // the data-theme attribute changing underneath it. Before this fix, only renderAllRings()
-        // and renderTrendChart() (both canvas-drawn, so they have to be redrawn explicitly anyway)
-        // re-ran here - every other already-rendered card (Active Debts/Receivables text being the
-        // reported case, but really any themed JS-rendered element) kept whatever colour markup it
-        // was last drawn with under the PREVIOUS theme until something else happened to trigger a
-        // re-render. A device that opens the app with data already loaded and switches theme via
-        // Settings - not the fresh-login-with-theme-preset flow every automated test in this
-        // project has used so far - hits this every time. refreshAll() re-runs every render
-        // function in the app from current in-memory state (no network/data changes), which is the
-        // same sweep already used after login and after every data mutation, so this is just
-        // extending that same pattern to cover a theme change too. Superset of the two calls it
-        // replaces (both are already part of refreshAll()).
-        refreshAll();
-      });
+    document.querySelectorAll('#theme-select [data-theme-choice]').forEach(button => {
+      button.addEventListener('click', () => changeTheme(button.dataset.themeChoice, button));
     });
+    const themeButton = document.getElementById('rail-theme');
+    themeButton.addEventListener('click', () => changeTheme(settings.theme === 'dark' ? 'light' : 'dark', themeButton));
 
     document.getElementById('show-networth-toggle').addEventListener('click', async ()=>{
       settings.showNetWorth = settings.showNetWorth===false ? true : false;
@@ -6384,14 +6496,34 @@
     document.getElementById('debt-tenure').addEventListener('input', updateEmiTotalPreview);
     document.getElementById('add-debt-form').addEventListener('submit', handleAddDebt);
 
+    document.getElementById('focus-action').addEventListener('click', event => {
+      const {mode, goal} = event.currentTarget.dataset;
+      switchTab('more', 'goals');
+      if (mode === 'view') { openGoalDetail(goal); return; }
+      if (mode === 'create') {
+        document.getElementById('show-add-goal-btn').click();
+        document.getElementById('goal-name').focus();
+        return;
+      }
+      const form = document.getElementById('contrib-form-' + goal);
+      if (form) {
+        form.style.display = 'block';
+        form.querySelector('.contrib-amount').focus();
+      }
+    });
+    document.getElementById('home-schedule').addEventListener('click', event => {
+      if (event.currentTarget.dataset.hasItems === 'true') {
+        switchTab('insights');
+        document.getElementById('upcoming-cashflow-card').scrollIntoView({block: 'start'});
+      } else {
+        switchTab('more', 'reminders');
+      }
+    });
     document.getElementById('qa-money-in').addEventListener('click', ()=> goToAdd('income'));
     document.getElementById('qa-money-out').addEventListener('click', ()=> goToAdd('expense'));
 
     document.querySelectorAll('#entry-form .type-btn').forEach(btn=>{
-      btn.addEventListener('click', ()=>{
-        document.querySelectorAll('#entry-form .type-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active');
-        document.getElementById('entry-type').value = btn.dataset.type; populateEntryCategorySelect(btn.dataset.type);
-      });
+      btn.addEventListener('click', ()=> selectEntryType(btn.dataset.type));
     });
     document.getElementById('entry-form').addEventListener('submit', handleAddEntry);
     document.getElementById('cancel-edit-link').addEventListener('click', cancelEdit);
@@ -6873,6 +7005,7 @@
     logHomeReveal('first-start');
     hideAuthOverlay();
     renderCategoriesView();
+    renderTabUI('home');
     history.replaceState({ tab:'home', sub:null }, '', '');
     window.addEventListener('popstate', (e)=>{
       const state = e.state || { tab:'home', sub:null };
@@ -6886,12 +7019,7 @@
       if(!state.diagLogOpen){ closeDiagLogOverlay(); }
       if(!state.colorPickerOpen){ closeColorPicker(); }
       if(!state.calculatorOpen){ closeCalculator(); }
-      if(state.tab){
-        renderTabUI(state.tab);
-        if(state.tab==='more'){
-          if(state.sub) renderMoreSubState(state.sub); else renderMoreMenuState();
-        }
-      }
+      if(state.tab) renderTabUI(state.tab, state.sub);
     });
     fadeOutLoadingOverlay();
     if(settings.appLockEnabled && settings.appLockPin){ lockApp(); } else { resetAppLockTimer(); }
@@ -7169,7 +7297,7 @@
   function showUpdateBanner(reg){
     const el = document.getElementById('sw-update-banner');
     if(!el || !reg.waiting) return;
-    positionAboveBottomNav(el, 14);
+    positionAtViewportBottom(el, 14);
     animateIn(el, 'flex');
     setBottomSpaceReservation('updateBanner', el.getBoundingClientRect().height + 14);
     const btn = document.getElementById('sw-update-btn');
@@ -7206,12 +7334,12 @@
   function reflowBottomDockedUI(){
     const toastEl = document.getElementById('app-toast');
     if(toastEl && toastEl.classList.contains('show')){
-      positionAboveBottomNav(toastEl, 14);
+      positionAtViewportBottom(toastEl, 14);
       setBottomSpaceReservation('toast', toastEl.getBoundingClientRect().height + 14);
     }
     const bannerEl = document.getElementById('sw-update-banner');
     if(bannerEl && bannerEl.classList.contains('open')){
-      positionAboveBottomNav(bannerEl, 14);
+      positionAtViewportBottom(bannerEl, 14);
       setBottomSpaceReservation('updateBanner', bannerEl.getBoundingClientRect().height + 14);
     }
     positionCalcFab();
@@ -7228,16 +7356,8 @@
   function positionCalcFab(){
     const fab = document.getElementById('calc-fab');
     if(!fab || fab.style.display==='none'){ setBottomSpaceReservation('calcFab', 0); return; }
-    // Issue 5, round 3: on desktop the bottom-nav is hidden (replaced by the sidebar), so
-    // positionAboveBottomNav's own logic falls through to using `margin` as the bare bottom
-    // offset with nothing else to push against - the same 16px used everywhere read as clipped
-    // into an otherwise-empty desktop corner rather than intentional. Only the MARGIN NUMBER
-    // changes here for the desktop breakpoint; positionAboveBottomNav itself (the actual
-    // overlap-avoidance logic) is untouched, so the bottom-nav math on mobile is identical to
-    // before. 781px matches this app's one existing desktop breakpoint (search #calculator-overlay
-    // .search-overlay-inner for the same number elsewhere in this file's CSS).
-    const bottomMargin = window.innerWidth >= 781 ? 32 : 16;
-    positionAboveBottomNav(fab, bottomMargin);
+    const bottomMargin = desktopMql.matches ? 32 : 12;
+    positionAtViewportBottom(fab, bottomMargin);
     setBottomSpaceReservation('calcFab', fab.getBoundingClientRect().height + bottomMargin + 14);
   }
   // Debounced rather than run on every event: a toolbar collapse/expand or an inset recompute
@@ -7523,7 +7643,7 @@
       ['document.body', document.body],
       ['main', document.querySelector('main')],
       ['.views', document.querySelector('.views')],
-      ['.bottom-nav', document.querySelector('.bottom-nav')],
+      ['.spine', document.querySelector('.spine')],
     ];
     const viewsEl = document.querySelector('.views');
     const lastChildOfViews = viewsEl ? viewsEl.lastElementChild : null;
@@ -7549,7 +7669,7 @@
     }
 
     section('COMPUTED STYLES');
-    const htmlEl = document.documentElement, bodyEl = document.body, mainEl = document.querySelector('main'), navEl = document.querySelector('.bottom-nav');
+    const htmlEl = document.documentElement, bodyEl = document.body, mainEl = document.querySelector('main'), navEl = document.querySelector('.spine');
     push('html.height', cs(htmlEl,'height')); push('html.minHeight', cs(htmlEl,'minHeight'));
     push('html.overflow', cs(htmlEl,'overflow')); push('html.overflowX', cs(htmlEl,'overflowX')); push('html.overflowY', cs(htmlEl,'overflowY'));
     push('body.height', cs(bodyEl,'height')); push('body.minHeight', cs(bodyEl,'minHeight'));
@@ -7560,34 +7680,19 @@
     push('main.paddingBottom', cs(mainEl,'paddingBottom')); push('main.marginBottom', cs(mainEl,'marginBottom'));
     push('.views.height', cs(viewsEl,'height')); push('.views.maxHeight', cs(viewsEl,'maxHeight')); push('.views.overflowY', cs(viewsEl,'overflowY'));
     push('.views.paddingBottom', cs(viewsEl,'paddingBottom')); push('.views.marginBottom', cs(viewsEl,'marginBottom'));
-    push('.bottom-nav.position', cs(navEl,'position')); push('.bottom-nav.bottom', cs(navEl,'bottom')); push('.bottom-nav.height', cs(navEl,'height'));
-    push('.bottom-nav.paddingBottom', cs(navEl,'paddingBottom')); push('.bottom-nav.marginBottom', cs(navEl,'marginBottom')); push('.bottom-nav.transform', cs(navEl,'transform'));
+    push('.spine.position', cs(navEl,'position')); push('.spine.bottom', cs(navEl,'bottom')); push('.spine.height', cs(navEl,'height'));
+    push('.spine.paddingBottom', cs(navEl,'paddingBottom')); push('.spine.marginBottom', cs(navEl,'marginBottom')); push('.spine.transform', cs(navEl,'transform'));
 
     section('BOTTOM SPACE RESERVATION (setBottomSpaceReservation, js/app.js)');
     push('Target element', '.views (sets its inline style.paddingBottom)');
     push('Current bottomSpaceReservations object', JSON.stringify(bottomSpaceReservations));
     push('Last call', lastBottomSpaceReservationCall ? JSON.stringify(lastBottomSpaceReservationCall) : '(never called this session)');
     push('.views current inline paddingBottom', viewsEl ? (viewsEl.style.paddingBottom || '(empty - not currently reserving space)') : '(not found)');
-    push('Note', 'Since v45, .bottom-nav is in normal flex flow (not position:fixed), so it no longer needs .views to reserve clearance for it — this reservation is now used only by #app-toast/#sw-update-banner while they are visibly docked, not for the nav itself. Not changed this round per the read-only constraint — reported as-is.');
-
-    section('DERIVED');
-    const navGeom = geoms['.bottom-nav'];
-    const lastChildGeom = geoms[lastChildOfViewsLabel];
-    const lastVisibleGeom = geoms[lastVisibleLabel];
-    if(navGeom){
-      push('GAP B = screen.height - (.bottom-nav bottom)', `${screen.height} - ${navGeom.bottom.toFixed(2)} = ${(screen.height - navGeom.bottom).toFixed(2)}`);
-    } else {
-      push('GAP B', '(.bottom-nav not found or not visible)');
-    }
-    if(navGeom && lastChildGeom){
-      push('GAP A = (.bottom-nav top) - (last child of .views, bottom) [literal, as requested]', `${navGeom.top.toFixed(2)} - ${lastChildGeom.bottom.toFixed(2)} = ${(navGeom.top - lastChildGeom.bottom).toFixed(2)}`);
-    } else {
-      push('GAP A (literal)', '(.bottom-nav or last child of .views not found)');
-    }
-    if(navGeom && lastVisibleGeom){
-      push('GAP A\' = (.bottom-nav top) - (last child of ACTIVE .view, bottom) [bonus, likely closer to "the last content card" on screen]', `${navGeom.top.toFixed(2)} - ${lastVisibleGeom.bottom.toFixed(2)} = ${(navGeom.top - lastVisibleGeom.bottom).toFixed(2)}`);
-    } else {
-      push("GAP A'", '(.bottom-nav or last child of active .view not found)');
+    push('Navigation layout', desktopMql.matches ? 'left rail' : 'top rail');
+    const navBounds = geoms['.spine'];
+    const viewsBounds = geoms['.views'];
+    if (navBounds && viewsBounds && !desktopMql.matches) {
+      push('Gap between mobile rail and scrolling area', (viewsBounds.top - navBounds.bottom).toFixed(2) + 'px');
     }
 
     return lines.join('\n');
