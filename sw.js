@@ -1,19 +1,22 @@
-// Bump SW_VERSION on every deploy that changes any cached app-shell file
-// (index.html/css/js). This is what actually invalidates old caches below -
-// CACHE_NAME never changing between deploys is why updates used to go
-// unnoticed forever (the activate handler's old-cache cleanup had nothing to
-// clean, since the "old" and "new" cache name were identical).
-const SW_VERSION = 'v79';
+const SW_VERSION = 'v80';
 const CACHE_NAME = 'trackr-' + SW_VERSION;
 const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
-const ASSETS = ['./', './index.html', './css/styles.css', './css/ember.css', './fonts/outfit-variable.woff2', './js/overview.js', './js/app.js', './js/money-math.js', './js/storage.js', './js/supabase.js', './js/ledger-sync.js', './manifest.json', './icon-192.png', './icon-512.png'];
-
-// Last-resort response for a navigation when neither the network nor the cache has anything -
-// e.g. installed to the home screen and opened before the very first precache ever completed.
-// Without this, a fetch handler that resolves to `undefined` (a cache miss with no fallback) is
-// treated by the browser as a hard network error - the raw, unbranded "This site can't be
-// reached" page, which is exactly what was being reported for a fresh install opened offline.
-ASSETS.push(new Request(AUTH_SDK,{mode:'cors',credentials:'omit'}));
+// Bump the shell version alongside the versioned local asset URLs in index.html.
+// Browser integrity checks also catch a deployment changing partway through an install.
+// tests/app-shell.test.cjs checks these digests against the repository files.
+const CORE_ASSETS = {
+  'css/styles.css': 'sha256-AoT7Id5lg59j+PhX/ccAlXyTqZhPxT5DYeN/Dy/M5BQ=',
+  'css/ember.css': 'sha256-n1CGISd9FTFFk7mRmeMmyIU1m38SRgqNyCpPliDm+BI=',
+  'js/money-math.js': 'sha256-erkeZWkFsIU0y/5XUOo63eg4/4PjpOVn1l2PTrivoIY=',
+  'js/storage.js': 'sha256-+xoNLCHAGTpF0rroNmVPZVXhqLVZ8bNMiQjSVDoNQSs=',
+  'js/ledger-sync.js': 'sha256-tKf2LcTW4cty/2/rUmU/HHNMVqOTIGvECy/fDxueAco=',
+  'js/supabase.js': 'sha256-+a2D9BXEgNm60CcYgSaY9n41f6YBn6DiyUbg8+vlaWU=',
+  'js/overview.js': 'sha256-sR8JxqnDCLbD+nOM0F6hylrLReRs0oN78YEUFyGQG5Y=',
+  'js/app.js': 'sha256-575SxWg3EojDocE6KEE0sRgxucFyFgNoY6YkgP/3H7w='
+};
+const OPTIONAL_FILES = ['fonts/outfit-variable.woff2', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const scope = self.registration.scope;
+const indexUrl = new URL('index.html', scope).href;
 
 const OFFLINE_FALLBACK_HTML = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trackr</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f3f3f4;color:#151515;text-align:center;padding:24px;box-sizing:border-box;}div{max-width:320px;}h2{margin:0 0 8px;}p{margin:0;color:#5b6478;font-size:14px;line-height:1.5;}</style></head><body><div><h2>Trackr needs a connection</h2><p>This device isn\'t online yet, so Trackr couldn\'t finish loading. Connect to the internet and reopen the app.</p></div></body></html>';
 
@@ -57,34 +60,69 @@ function diagLog(event, detail) {
 // browser reached the SW file, even if the page shell never rendered.
 diagLog('sw:script-evaluated');
 
-self.addEventListener('install', (event) => {
+function releaseRequest(path, integrity = '') {
+  const url = new URL(path, scope);
+  url.searchParams.set('v', SW_VERSION);
+  return new Request(url, { cache: 'reload', integrity });
+}
+
+async function cacheAppShell(cache) {
+  // Pages serves the root document directly and redirects /index.html to it.
+  const html = await fetch(releaseRequest('./'));
+  if (!html.ok || !(await html.clone().text()).includes('<meta name="trackr-build" content="' + SW_VERSION + '">')) {
+    throw new Error('The current deployment does not contain the expected Trackr page.');
+  }
+  await Promise.all(Object.entries(CORE_ASSETS).map(async ([path, integrity]) => {
+    const request = releaseRequest(path, integrity);
+    const response = await fetch(request);
+    const type = response.headers.get('Content-Type') || '';
+    const valid = path.endsWith('.css') ? /^text\/css\b/i.test(type) : /^(text|application)\/(java|ecma)script\b/i.test(type);
+    if (!response.ok || !valid) throw new Error('Missing Trackr asset: ' + path);
+    await cache.put(request, response);
+  }));
+  await cache.put(indexUrl, html);
+}
+
+async function cacheOptionalFiles(cache) {
+  const sdk = new Request(AUTH_SDK, { mode: 'cors', credentials: 'omit', cache: 'reload' });
+  const files = OPTIONAL_FILES.map(path => new Request(new URL(path, scope), { cache: 'reload' }));
+  await Promise.allSettled([...files.map(request => cache.add(request)), (async () => {
+    try {
+      const response = await fetch(sdk, { signal: AbortSignal.timeout?.(8000) });
+      if (!response.ok) throw new Error('SDK unavailable');
+      await cache.put(sdk, response);
+    } catch {
+      // Keep the public login library available offline during a CDN outage.
+      const previous = await caches.match(sdk);
+      if (previous) await cache.put(sdk, previous);
+    }
+  })()]);
+}
+
+self.addEventListener('install', event => {
   diagLog('install:start');
-  event.waitUntil(
-    // Cached individually (not cache.addAll, which is all-or-nothing) so one resource failing
-    // to fetch doesn't leave every other asset uncached too.
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.all(ASSETS.map((url) => cache.add(url).then(() => true).catch(() => false)))
-    ).then((results) => {
-      const failed = results.filter((ok) => !ok).length;
-      diagLog('install:complete', failed ? (failed + ' of ' + ASSETS.length + ' assets failed to cache') : 'all assets cached');
-    })
-  );
-  // No self.skipWaiting() here on purpose - a new worker now sits in the
-  // "waiting" state until the page explicitly asks it to take over (see the
-  // SKIP_WAITING message handler below), so app.js can prompt the user
-  // instead of silently swapping the app shell out from under them.
+  event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      await cacheAppShell(cache);
+      await cacheOptionalFiles(cache);
+      diagLog('install:complete');
+    } catch (error) {
+      diagLog('install:failed', error.message);
+      throw error; // The browser keeps the previous worker active.
+    }
+  })());
+  // A completed update waits for the user's Update button.
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', event => {
   diagLog('activate:start');
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => {
-      self.clients.claim();
-      diagLog('activate:complete');
-    })
-  );
+  event.waitUntil((async () => {
+    const old = (await caches.keys()).filter(key => /^trackr-v\d+$/.test(key) && key !== CACHE_NAME);
+    await Promise.all(old.map(key => caches.delete(key)));
+    await self.clients.claim();
+    diagLog('activate:complete');
+  })());
 });
 
 self.addEventListener('message', (event) => {
@@ -92,9 +130,7 @@ self.addEventListener('message', (event) => {
     diagLog('message:skip-waiting-received');
     self.skipWaiting();
   }
-  // Lets the page ask the ACTUAL controlling worker what version it is, rather than trusting
-  // a hardcoded string on the page side (which could itself be served from a stale cache) -
-  // this is the one value that can't lie about which build is really running right now.
+  // The page compares its own build with the active worker after an update in another tab.
   if (event.data && event.data.type === 'GET_VERSION' && event.ports && event.ports[0]) {
     event.ports[0].postMessage({ version: SW_VERSION });
   }
@@ -114,64 +150,28 @@ self.addEventListener('fetch', (event) => {
     }));
     return;
   }
-  // Cross-origin requests (Supabase's REST API, the CDN-hosted supabase-js bundle) must never
-  // reach the logic below - it exists purely to serve THIS APP'S OWN shell/assets, and its
-  // network-failure branch unconditionally falls back to cached index.html or the synthetic
-  // offline page. Before this check, that fallback applied to every GET regardless of origin -
-  // confirmed in production: six real diagnostic-log entries captured a cross-origin Supabase
-  // API call, made while genuinely offline, receiving Trackr's own index.html (~28KB each) back
-  // as its response body. supabase-js/postgrest-js has no way to parse that as JSON, so the
-  // entire HTML document became the surfaced error message - inflating the diagnostic log by
-  // ~168KB across those six events alone, and turning a plain, cleanly-classifiable network
-  // failure into a resolved-but-garbled response shape instead. Letting a cross-origin request
-  // fall through untouched here means it fails exactly the way a normal fetch() would when
-  // offline - a rejected promise, a real network error - which is what every offline-handling
-  // path in js/supabase.js (syncOrQueue, pullCloudData's own catch) already expects and handles
-  // correctly today; this SW was the only place still doing the wrong thing.
-  if (!event.request.url.startsWith(self.location.origin)) return;
-  const isNavigation = event.request.mode === 'navigate';
-  if (isNavigation) diagLog('fetch:navigate-start', event.request.url);
-  event.respondWith(
-    // Scoped to THIS version's own cache (caches.open(CACHE_NAME), not the bare caches.match()
-    // this used to call) - the bare form searches every cache storage the origin has ever
-    // created, including an older version's cache that's about to be deleted by activate() but
-    // hasn't finished yet. css/styles.css and js/app.js are only ever cached opportunistically
-    // here (not precached at install - see ASSETS above), so their very first fetch after an
-    // update was exactly the scenario where this bit: a stale hit from the outgoing cache would
-    // get returned instead of a fresh network fetch, and since a cache hit returns early below
-    // without ever re-populating THIS version's cache, every later load kept re-serving that
-    // same stale file indefinitely - not a one-time flash, a permanently stuck old app-shell
-    // file on that device until a hard refresh cleared it manually.
-    caches.open(CACHE_NAME).then((cache) => cache.match(event.request)).then((cached) => {
-      if (cached) {
-        if (isNavigation) diagLog('fetch:navigate-served-from-cache', event.request.url);
-        return cached;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+  const navigation = event.request.mode === 'navigate';
+  const shellNavigation = navigation && (url.origin + url.pathname === scope || url.origin + url.pathname === indexUrl);
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(shellNavigation ? indexUrl : event.request);
+    if (cached) {
+      if (navigation) diagLog('fetch:navigate-served-from-cache', url.pathname);
+      return cached;
+    }
+    try {
+      const response = await fetch(event.request);
+      if (navigation) diagLog('fetch:navigate-served-from-network', url.pathname + ' (' + response.status + ')');
+      if (response.ok && response.status !== 206 && !navigation) {
+        event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
       }
-      return fetch(event.request)
-        .then((response) => {
-          if (isNavigation) diagLog('fetch:navigate-served-from-network', event.request.url + ' (' + response.status + ')');
-          // Cache same-origin app files as they're fetched - except 206 Partial Content
-          // (audio/video elements can trigger Range requests, e.g. the sfx files), which
-          // Cache.put() throws on outright since a partial response can't be replayed whole
-          // later. Also guarded with its own catch: this is a fire-and-forget side effect,
-          // not something that should ever affect the actual response being returned below.
-          if (response.ok && response.status !== 206 && event.request.url.startsWith(self.location.origin)) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
-          }
-          return response;
-        })
-        .catch((err) => {
-          if (isNavigation) diagLog('fetch:navigate-network-failed', event.request.url + ' - ' + (err && err.message));
-          return caches.open(CACHE_NAME).then((cache) => cache.match('./index.html')).then((cached) => {
-            if (cached) {
-              if (isNavigation) diagLog('fetch:navigate-fallback-cached-index', event.request.url);
-              return cached;
-            }
-            if (isNavigation) diagLog('fetch:navigate-fallback-offline-html', event.request.url);
-            return new Response(OFFLINE_FALLBACK_HTML, { headers: { 'Content-Type': 'text/html' } });
-          });
-        });
-    })
-  );
+      return response;
+    } catch (error) {
+      if (!navigation) throw error;
+      diagLog('fetch:navigate-network-failed', url.pathname);
+      return await cache.match(indexUrl) || new Response(OFFLINE_FALLBACK_HTML, { headers: { 'Content-Type': 'text/html' } });
+    }
+  })());
 });

@@ -101,6 +101,7 @@ body .spine {
   --rail-item: clamp(26px, calc((100dvh - 100px - 12 * var(--rail-gap)) / 14), 46px);
   --rail-pad: 10px;
   --rail-icon-column: max(34px, var(--rail-item));
+  --rail-glyph: min(19px, calc(var(--rail-item) * .54));
   --rail-closed: calc(var(--rail-icon-column) + 2 * var(--rail-pad) + 2px);
   --rail-open: clamp(178px, 16vw, 216px);
   --rail-fill: radial-gradient(ellipse at 32% 12%, #ffdbce, #ffb1a0 49%, #fa8375 91%);
@@ -118,8 +119,8 @@ html[data-theme=dark] .spine { --rail-fill: var(--binder); }
 .trackr-monogram span { color: var(--accent); }
 .rail-brand .trackr-monogram { flex: 0 0 var(--rail-icon-column); text-align: center; }
 .rail-wordmark { font-size: 19px; font-weight: 550; letter-spacing: -.045em; }
-.rail-routes { position: relative; display: flex; flex-direction: column; gap: var(--rail-gap); min-height: 0; padding: 5px 0; }
-.rail-scroll { display: flex; flex-direction: column; gap: var(--rail-gap); min-height: 0; padding: 4px var(--rail-pad); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.rail-routes { position: relative; display: flex; flex-direction: column; gap: var(--rail-gap); min-height: 0; padding: 5px var(--rail-pad); }
+.rail-scroll { display: flex; flex-direction: column; gap: var(--rail-gap); min-height: 0; padding: 4px 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .rail-scroll::-webkit-scrollbar { display: none; }
 .rail-divider { align-self: center; flex: 0 0 1px; width: 45%; margin: 3px 0; background: #ffffff20; }
 .rail-tools { flex: 0 0 auto; display: grid; gap: 2px; margin-top: auto; padding: 6px var(--rail-pad) 0; }
@@ -150,7 +151,17 @@ body .spine button:focus-visible { outline: 2px solid #ffd0bd; outline-offset: 2
 .rail-tip::before { content: ""; position: absolute; left: -3px; top: calc(50% - 3px); width: 6px; height: 6px; background: inherit; transform: rotate(45deg); }
 .rail-tip.visible { opacity: 1; transform: translate(0,-50%); }
 @media (min-width: 781px) {
-  body .spine .rail-routes > .tab-btn { width: calc(100% - 2 * var(--rail-pad)); margin-inline: var(--rail-pad); }
+  body .spine :is(.tab-btn,.rail-tools button) {
+    display: grid; grid-template-columns: var(--rail-icon-column) minmax(0,1fr);
+    overflow: visible;
+  }
+  body .spine:not([data-expanded="true"]) :is(.tab-btn,.rail-tools button) { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .spine:not([data-expanded="true"]) .tab-label { display: none; }
+  .spine .rail-icon { justify-self: center; width: var(--rail-glyph); height: var(--rail-glyph); }
+  .spine .rail-icon svg { width: 100%; height: 100%; }
+  .spine .theme-glyph { font-size: var(--rail-glyph); }
+  .spine .tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  body .spine .tab-btn:focus-visible { outline-offset: -2px; }
   body .spine[data-expanded="true"] { width: var(--rail-open); }
   .spine[data-expanded="true"] :is(.tab-label,.rail-wordmark) { opacity: 1; }
   .spine[data-expanded="true"] #rail-expand svg { transform: scaleX(-1); }

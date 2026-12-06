@@ -7155,13 +7155,8 @@
      install, rather than only ever being able to theorize about timing. */
   const DIAG_DB_NAME = 'trackrDiagnostics';
   const DIAG_STORE_NAME = 'events';
-  // This log persists indefinitely across reloads AND app updates (that's the whole point - it
-  // survives a failed install to be inspected afterward) - which means, without a build tag on
-  // each entry, an OLD entry from a build that's since been fixed is visually indistinguishable
-  // from a fresh one on a later report. Populated once real early (see the SW registration
-  // handler below) via getRunningSwVersion() - the one source that can't lie about what's really
-  // running, same reasoning as the version display in Profile & Backup.
-  let cachedPageBuildVersion = null;
+  // Record the page that was actually loaded, even if another tab activates a new worker.
+  const pageBuildVersion = document.querySelector('meta[name="trackr-build"]')?.content;
   function diagLogPage(event, detail){
     try{
       const req = indexedDB.open(DIAG_DB_NAME, 1);
@@ -7175,7 +7170,7 @@
         try{
           const tx = db.transaction(DIAG_STORE_NAME, 'readwrite');
           tx.objectStore(DIAG_STORE_NAME).add({
-            ts: Date.now(), source:'page', event, buildVersion: cachedPageBuildVersion,
+            ts: Date.now(), source:'page', event, buildVersion: pageBuildVersion,
             detail: detail==null ? null : (typeof detail==='string' ? detail : JSON.stringify(detail))
           });
           tx.oncomplete = () => db.close();
@@ -7281,10 +7276,6 @@
      IndexedDB, so local data and the Supabase session are untouched by an update. */
   let updateInProgress = false; // only reload on controllerchange if WE asked for this activation
   let swRegistration = null;
-  // Asks the ACTUAL controlling service worker what version it is, rather than trusting a
-  // hardcoded string on the page - a stale-cached page could otherwise report a build number
-  // that doesn't match what's really running. Resolves null if there's no controller yet
-  // (very first load, before activation) or the worker doesn't answer in time.
   function getRunningSwVersion(){
     return new Promise((resolve) => {
       if(!('serviceWorker' in navigator) || !navigator.serviceWorker.controller){ resolve(null); return; }
@@ -7294,9 +7285,9 @@
       navigator.serviceWorker.controller.postMessage({ type:'GET_VERSION' }, [channel.port2]);
     });
   }
-  function showUpdateBanner(reg){
+  function showUpdateBanner(reg, reloadReady = false){
     const el = document.getElementById('sw-update-banner');
-    if(!el || !reg.waiting) return;
+    if(!el || (!reg?.waiting && !reloadReady)) return;
     positionAtViewportBottom(el, 14);
     animateIn(el, 'flex');
     setBottomSpaceReservation('updateBanner', el.getBoundingClientRect().height + 14);
@@ -7305,7 +7296,8 @@
       btn.disabled = true;
       btn.textContent = 'Updating…';
       updateInProgress = true;
-      reg.waiting.postMessage({ type:'SKIP_WAITING' });
+      if(reg?.waiting) reg.waiting.postMessage({ type:'SKIP_WAITING' });
+      else location.reload();
     };
   }
   function hideUpdateBanner(){
@@ -7382,13 +7374,12 @@
     // able to serve the app offline afterward - not a cache bug at that point, just no
     // service worker in existence yet to consult.
     diagLogPage('page:sw-register-called');
-    navigator.serviceWorker.register('sw.js').then(reg => {
+    navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(reg => {
       swRegistration = reg;
       diagLogPage('page:sw-register-resolved', {
         hasController: !!navigator.serviceWorker.controller,
         active: !!reg.active, installing: !!reg.installing, waiting: !!reg.waiting
       });
-      getRunningSwVersion().then(v => { cachedPageBuildVersion = v; });
       updateVersionDisplay();
       // A worker may already be waiting if it installed while this tab was
       // closed/backgrounded - only prompt if something is already actively
@@ -7424,13 +7415,17 @@
   /* ---------- Manual "Check for Updates" (Profile & Backup) ---------- */
   const checkUpdateBtn = document.getElementById('check-update-btn');
   const appVersionNote = document.getElementById('app-version-note');
-  // Shows which build is ACTUALLY running on this device (via the controlling service worker
-  // itself, not a hardcoded string) - this is what makes "have I actually gotten a given fix
-  // yet" a directly checkable fact instead of a guess, on either side.
-  async function updateVersionDisplay(){
+  async function updateVersionDisplay(checked = false){
     if(!appVersionNote) return;
-    const version = await getRunningSwVersion();
-    if(version) appVersionNote.textContent = `Running build ${version} on this device. Checks for updates automatically, or check now.`;
+    const worker = await getRunningSwVersion();
+    if(pageBuildVersion && worker && Number(worker.slice(1)) > Number(pageBuildVersion.slice(1))){
+      appVersionNote.textContent = `This tab is running ${pageBuildVersion}. Choose Update to load ${worker}.`;
+      showUpdateBanner(swRegistration, true);
+      return;
+    }
+    const version = pageBuildVersion || worker;
+    if(checked) appVersionNote.textContent = version ? `You're on the latest version (build ${version}).` : "You're on the latest version.";
+    else if(version) appVersionNote.textContent = `Running build ${version} on this device. Checks for updates automatically, or check now.`;
   }
   if(checkUpdateBtn){
     checkUpdateBtn.addEventListener('click', async () => {
@@ -7451,15 +7446,8 @@
           if(appVersionNote) appVersionNote.textContent = 'A new version is available below.';
         } else if(swRegistration.installing){
           if(appVersionNote) appVersionNote.textContent = 'Downloading an update — check back in a moment.';
-        } else if(appVersionNote){
-          // Explicit "no update" feedback - updateVersionDisplay() alone re-renders the exact
-          // same "Running build vX..." string that was already showing before the click, which
-          // looked exactly like nothing had happened. This is the one outcome that needs its
-          // own distinct sentence, not just the default status text re-applied.
-          const version = await getRunningSwVersion();
-          appVersionNote.textContent = version
-            ? `You're on the latest version (build ${version}).`
-            : "You're on the latest version.";
+        } else {
+          await updateVersionDisplay(true);
         }
       }catch(e){
         if(appVersionNote) appVersionNote.textContent = "Couldn't check for updates — check your connection.";
@@ -7609,6 +7597,7 @@
     push('matchMedia(display-mode: standalone).matches', window.matchMedia('(display-mode: standalone)').matches);
     push('devicePixelRatio', window.devicePixelRatio);
     push('userAgent', navigator.userAgent);
+    push('Page build', pageBuildVersion || '(unversioned page)');
     push('SW_VERSION (running)', await getRunningSwVersion() || '(none - no active controller)');
 
     section('VIEWPORT');
