@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="trackr-build" content="v80">
+<meta name="trackr-build" content="v81">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Trackr — Track. Manage. Grow.</title>
 <link rel="manifest" href="manifest.json">
@@ -30,8 +30,8 @@
 <meta name="apple-mobile-web-app-title" content="Trackr">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preload" href="fonts/outfit-variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=v80">
-<link rel="stylesheet" href="css/ember.css?v=v80">
+<link rel="stylesheet" href="css/styles.css?v=v81">
+<link rel="stylesheet" href="css/ember.css?v=v81">
 </head>
 <body>
 
@@ -679,13 +679,13 @@
 
       <div id="more-sub-reminders" class="more-sub">
         <button class="back-btn" data-back><span data-icon="chevronLeft" data-icon-size="15"></span> Back</button>
-        <h2>Reminders</h2>
-        <p class="period-hint" style="display:block; margin-bottom:16px;">A nudge for anything you pay regularly or need to remember — a bill, a subscription, anything. This only shows while you have the app open (no background phone notifications without a server), but it'll greet you here, on Insights, and on the bell icon.</p>
-        <div class="card" style="margin-bottom:16px;">
-          <div id="reminders-list"></div>
+        <div class="reminders-toolbar">
+          <p class="period-hint" id="reminder-sync-status" role="status"></p>
+          <button class="btn-pill btn-black" id="show-add-reminder-btn"><span data-icon="plus" data-icon-size="14"></span> Add Reminder</button>
         </div>
-        <button class="btn-pill btn-black" id="show-add-reminder-btn"><span data-icon="plus" data-icon-size="14"></span> Add Reminder</button>
-        <form class="card ledger-form" id="add-reminder-form" style="display:none; margin-top:14px; max-width:none;">
+        <button class="btn-pill btn-outline" id="import-device-reminders" hidden>Sync reminders from this device</button>
+        <form class="card ledger-form" id="add-reminder-form" style="display:none;">
+          <h2 class="reminder-form-title">New reminder</h2>
           <label>Title
             <input type="text" id="reminder-title" placeholder="e.g. Electricity Bill" required>
           </label>
@@ -707,19 +707,20 @@
           <label>Start reminding (days before due, optional)
             <input type="number" id="reminder-remind-before" min="0" max="30" step="1" placeholder="0">
           </label>
-          <p class="period-hint" style="display:block; margin:-8px 0 0;">Leave at 0 to only be reminded on the due date. Set to e.g. 2 to get a daily nudge starting 2 days before, every day until it's due (only while the app is open).</p>
+          <p class="period-hint" style="display:block; margin:-8px 0 0;">Leave at 0 for a nudge on the due date.</p>
           <label>Amount (optional)
             <input type="number" id="reminder-amount" min="0" step="0.01" placeholder="0.00">
           </label>
           <label>Note (optional)
             <input type="text" id="reminder-note" placeholder="e.g. autopay set up, just double-check">
           </label>
-          <div style="display:flex; gap:10px;">
+          <div class="reminder-form-actions">
             <button type="submit" class="btn-pill btn-black">Save Reminder</button>
             <button type="button" class="btn-pill btn-outline" id="cancel-add-reminder-btn">Cancel</button>
           </div>
         </form>
-        <div class="card settings-row" style="margin-top:16px;">
+        <div id="reminders-list"></div>
+        <div class="card settings-row reminder-browser-settings" style="margin-top:16px;">
           <div><label style="display:block; margin-bottom:4px;">Browser notifications</label><span class="period-hint" id="notif-permission-status">Off — only works while this tab is open.</span></div>
           <div style="display:flex; gap:8px;">
             <button class="btn-pill btn-outline" id="enable-notif-btn">Enable</button>
@@ -1307,11 +1308,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="js/money-math.js?v=v80"></script>
-<script src="js/storage.js?v=v80"></script>
-<script src="js/ledger-sync.js?v=v80"></script>
-<script src="js/supabase.js?v=v80"></script>
-<script src="js/overview.js?v=v80"></script>
-<script src="js/app.js?v=v80"></script>
+<script src="js/money-math.js?v=v81"></script>
+<script src="js/storage.js?v=v81"></script>
+<script src="js/ledger-sync.js?v=v81"></script>
+<script src="js/supabase.js?v=v81"></script>
+<script src="js/overview.js?v=v81"></script>
+<script src="js/app.js?v=v81"></script>
 </body>
 </html>

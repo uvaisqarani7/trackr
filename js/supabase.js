@@ -82,6 +82,20 @@
       initialSaved:roundMoney(Number(r.saved_amount || 0)-contributed), targetDate:r.deadline || null,
       note:r.note || '', contributions };
   }
+  function toReminderRow(r,userId){
+    return {id:r.id,user_id:userId,title:r.title,repeat:r.repeat,due_day:r.dueDay,due_date:r.dueDate,
+      amount:r.amount,note:r.note,remind_days_before:r.remindDaysBefore,last_dismissed_period:r.lastDismissedPeriod};
+  }
+  function fromReminderRow(r){
+    return ledgerSync.normalize('reminders',{id:r.id,title:r.title,repeat:r.repeat,dueDay:r.due_day,
+      dueDate:r.due_date,amount:r.amount,note:r.note,remindDaysBefore:r.remind_days_before,
+      lastDismissedPeriod:r.last_dismissed_period});
+  }
+  const ledgerRowCodecs = {
+    transactions:{decode:fromTransactionRow,encode:toTransactionRow},
+    goals:{decode:fromGoalRow,encode:toGoalRow},
+    reminders:{decode:fromReminderRow,encode:toReminderRow}
+  };
   // No created_at sent - local accounts never tracked one (unlike transactions, which fall back
   // to `new Date().toISOString()` for exactly this reason), so this is omitted entirely rather
   // than fabricated, letting the column's own DEFAULT now() apply on first insert and stay
@@ -922,7 +936,7 @@
     // Reset Everything's own confirm() text already promises categories are deleted "on this
     // device and in your account" - 'categories' added here so that promise is actually true now
     // that the table exists, matching the same list Restore Backup's confirm text uses too.
-    for(const table of ['transactions','debts','goals','budgets','accounts','dismissed_duplicates','categories']){
+    for(const table of ['transactions','debts','goals','budgets','accounts','dismissed_duplicates','categories','reminders']){
       try{
         // runOp's delete branch deliberately RESOLVES (never throws) for a permanent, server-side
         // rejection (RLS, a migration not yet applied, etc - see its own comment on why that's not
@@ -956,6 +970,7 @@
     syncUpsertCategories, syncDeleteCategory,
     syncBudgets,
     pullCloudData,
+    pullReminders: async userId => (await pullTable('reminders',userId)).map(fromReminderRow),
     migrateLocalDataToCloudIfNeeded,
     skipMigration,
     retryPendingWrites,

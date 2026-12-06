@@ -303,6 +303,28 @@ body .more-row, body .summary-box, body .insight-note, body .log-payment-form, b
 #more-menu.active { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
 #more-menu .route-heading { grid-column: 1/-1; }
 body .more-sub .back-btn { min-height: 40px; color: var(--ink-soft); }
+/* Reminders keep the date, amount and nudge readable even in the narrowest card. */
+.reminders-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 14px; }
+#reminder-sync-status { margin: 0; }
+#import-device-reminders { margin-bottom: 14px; }
+#import-device-reminders[hidden] { display: none; }
+#add-reminder-form { margin-bottom: 16px; max-width: 620px; }
+#more-sub-reminders .reminder-form-title { font-size: 23px; margin: 0 0 16px; }
+#reminders-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,275px),1fr)); gap: 12px; }
+#reminders-list .empty-note { grid-column: 1 / -1; }
+#reminders-list .reminder-card { min-width: 0; padding: 17px; margin: 0; background: var(--card); border-radius: 20px; }
+.reminder-card-top { flex-wrap: wrap; }
+.reminder-card-top > div { min-width: 0; }
+.reminder-card :is(.reminder-name,.reminder-meta,.reminder-key-figure) { white-space: normal; overflow-wrap: anywhere; }
+#reminders-list .reminder-name { margin: 0; font-size: 17px; color: var(--ink); }
+.reminder-details { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 13px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.reminder-details strong { color: var(--ink); }
+.reminder-lead { flex-basis: 100%; }
+.reminder-note { margin: 8px 0 0; font-size: 13px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.reminder-form-actions, .reminder-actions, .reminder-browser-settings { flex-wrap: wrap; }
+.reminder-form-actions { display: flex; gap: 8px; }
+#reminders-list .icon-btn-sm { min-width: 44px; min-height: 44px; }
+
 body .ledger-form, #goalsov-card { padding: clamp(19px,2vw,32px); }
 body :is(.ledger-form,.contribution-form,.log-payment-form,.settings-row,.filter-row,.period-inputs) :is(input:not([type=checkbox]),select), body .search-input {
   color: var(--ink); background: var(--surface-muted); border: 1px solid var(--line); border-radius: 13px;

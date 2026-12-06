@@ -19,9 +19,16 @@ function db(){
       delete(){action='delete';return query;},
       eq(k,v){match[k]=v;return query;},
       maybeSingle(){return query;},
+      order(){return query;},
+      range(){return query;},
       then(resolve,reject){
         try{
           if(action==='update' && onUpdate){const fn=onUpdate;onUpdate=null;fn();}
+          if(action==='read' && !match.id){
+            const data=[...records.entries()].filter(([key,row])=>key.startsWith(table+':') &&
+              Object.entries(match).every(([k,v])=>row[k]===v)).map(([,row])=>copy(row));
+            return resolve({data,error:null});
+          }
           const key=table+':'+(match.id || body.id);
           const row=records.get(key);
           const matches=row && Object.entries(match).every(([k,v])=>row[k]===v);
@@ -131,4 +138,45 @@ test('legacy queue cannot recreate a deleted transaction from a stale whole-list
   const server=db(),a=device(server), row=tx();
   a.api.enqueue({user,table:'transactions',id:row.id,before:null,after:a.api.normalize('transactions',row),legacy:true});
   await a.flush();assert.equal(server.records.size,0);assert.equal(a.conflicts().length,1);
+});
+
+
+test('a phone reminder saved offline reaches desktop and shares its completion and deletion',async()=>{
+  const server=db(), phone=device(server), desktop=device(server);
+  const reminder={id:'rem_old_device_id',title:'Monthly bill',repeat:'monthly',dueDay:31,
+    dueDate:null,amount:2300.50,note:'Check autopay',remindDaysBefore:2,lastDismissedPeriod:null};
+  const desktopPull=()=>desktop.context.window.trackrSync.pullReminders(user);
+  phone.context.navigator.onLine=false;
+  phone.change('reminders',[reminder]);
+  assert.equal((await desktopPull()).length,0);
+  const reopened=device(server,phone.store);
+  await reopened.flush();
+  let [saved]=await desktopPull();
+  assert.deepEqual(copy(saved),reminder);
+  assert.equal((await desktop.context.window.trackrSync.pullReminders('another-account')).length,0);
+
+  desktop.init('reminders',[saved]);
+  desktop.change('reminders',[{...saved,lastDismissedPeriod:'2026-12'}]);
+  await desktop.flush();
+  phone.context.navigator.onLine=true;
+  phone.change('reminders',[{...reminder,note:'Reviewed on phone'}]);
+  await phone.flush();
+  [saved]=await desktopPull();
+  assert.equal(saved.lastDismissedPeriod,'2026-12');
+  assert.equal(saved.note,'Reviewed on phone');
+
+  desktop.init('reminders',[saved]);
+  desktop.change('reminders',[]);
+  await desktop.flush();
+  assert.equal((await desktopPull()).length,0);
+});
+
+test('a one-time reminder preserves its date and completed state in the cloud',async()=>{
+  const server=db(), phone=device(server);
+  const reminder={id:'once',title:'Renew',repeat:'once',dueDay:null,dueDate:'2026-12-30',
+    amount:0,note:'',remindDaysBefore:0,lastDismissedPeriod:'done'};
+  phone.change('reminders',[reminder]);
+  await phone.flush();
+  const rows=await phone.context.window.trackrSync.pullReminders(user);
+  assert.deepEqual(copy(rows),[reminder]);
 });

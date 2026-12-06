@@ -2,7 +2,7 @@
 // they saw and their edit, so an offline retry can compare against today's row.
 const ledgerSync = (() => {
   const prefix = 'trackr-ledger-v1:';
-  const baselines = {transactions:new Map(), goals:new Map()};
+  const baselines = {transactions:new Map(), goals:new Map(), reminders:new Map()};
   const inflight = new Map();
   let sequence = 0;
   let generation = 0;
@@ -20,6 +20,13 @@ const ledgerSync = (() => {
       return {id:row.id, type:row.type, date:row.date, amount:Number(row.amount), category:row.category,
         account:row.account ?? null, note:row.note || '', debtId:row.debtId || null,
         createdAt:new Date(row.createdAt || row.date+'T00:00:00Z').toISOString()};
+    }
+    if(table === 'reminders'){
+      const monthly = row.repeat === 'monthly';
+      return {id:row.id, title:row.title, repeat:row.repeat,
+        dueDay:monthly ? Number(row.dueDay) : null, dueDate:monthly ? null : row.dueDate,
+        amount:roundMoney(Number(row.amount) || 0), note:row.note || '',
+        remindDaysBefore:Number(row.remindDaysBefore) || 0, lastDismissedPeriod:row.lastDismissedPeriod || null};
     }
     const contributions = (row.contributions || []).map(c => ({...c})).sort((a,b)=>a.id.localeCompare(b.id));
     return {id:row.id, name:row.name, target:Number(row.target), initialSaved:roundMoney(row.initialSaved || 0),
@@ -83,7 +90,7 @@ const ledgerSync = (() => {
       if(preferLocal) return after;
       throw new Error('conflict');
     }
-    if(op.table === 'transactions') return mergeFields(before,after,remote,preferLocal);
+    if(op.table !== 'goals') return mergeFields(before,after,remote,preferLocal);
     const {contributions:a,...oldGoal} = before;
     const {contributions:b,...newGoal} = after;
     const {contributions:c,...currentGoal} = remote;
@@ -97,8 +104,7 @@ const ledgerSync = (() => {
       const own = q=>q.eq('user_id',op.user).eq('id',op.id);
       const {data:row,error} = await own(supabaseClient.from(op.table).select('*')).maybeSingle();
       if(error) throw error;
-      const decode = op.table==='transactions' ? fromTransactionRow : fromGoalRow;
-      const encode = op.table==='transactions' ? toTransactionRow : toGoalRow;
+      const {decode,encode} = ledgerRowCodecs[op.table];
       const remote = row ? normalize(op.table,decode(row)) : null;
       let next;
       try{ next = merge(op,remote); }catch(e){
@@ -139,6 +145,7 @@ const ledgerSync = (() => {
         result = {conflict:true, error:e.message};
       }
       if(result.conflict){
+        blocked.add(group);
         localStorage.setItem(key,JSON.stringify({...op,review:true,remote:result.remote,reason:result.error || 'Another device changed this record.'}));
         window.dispatchEvent(new CustomEvent('trackr-ledger-conflict',{detail:{user}}));
       }else localStorage.removeItem(key);

@@ -167,6 +167,11 @@
   let receivables = [];
   let recurring = [];
   let reminders = [];
+  let deviceReminders = [];
+  let reminderAccount;
+  let reminderPull = null;
+  let reminderChanges = 0;
+  let reminderSyncError = false;
   let goals = [];
   let accounts = defaultAccounts();
   let charts = { weekTrend:null };
@@ -624,7 +629,8 @@
     try{ const dbt = await window.storage.get('debts'); debts = dbt ? JSON.parse(dbt.value) : []; } catch(e){ debts = []; }
     try{ const rcv = await window.storage.get('receivables'); receivables = rcv ? JSON.parse(rcv.value) : []; } catch(e){ receivables = []; }
     try{ const r = await window.storage.get('recurring'); recurring = r ? JSON.parse(r.value) : []; } catch(e){ recurring = []; }
-    try{ const rm = await window.storage.get('reminders'); reminders = rm ? JSON.parse(rm.value) : []; } catch(e){ reminders = []; }
+    deviceReminders = await readReminders('reminders');
+    reminders = deviceReminders;
     try{ const g = await window.storage.get('goals'); goals = g ? JSON.parse(g.value) : []; } catch(e){ goals = []; }
     try{ const a = await window.storage.get('accounts'); accounts = a ? JSON.parse(a.value) : defaultAccounts(); } catch(e){ accounts = defaultAccounts(); }
     try{ const dd = await window.storage.get('duplicateDismissals'); duplicateDismissals = dd ? JSON.parse(dd.value) : {}; } catch(e){ duplicateDismissals = {}; }
@@ -752,14 +758,15 @@
   }
   window.addEventListener('trackr-ledger-result',({detail:{op,remote}})=>{
     if(currentUser?.id!==op.user || ledgerSync.equal(remote,op.after)) return;
-    const rows = op.table==='transactions' ? transactions : goals;
+    const rows = op.table==='transactions' ? transactions : op.table==='goals' ? goals : reminders;
     const i = rows.findIndex(r=>r.id===op.id);
     if(!ledgerSync.equal(ledgerSync.normalize(op.table,rows[i]),op.after)) return;
     if(remote && i>=0) rows[i]=remote;
     else if(remote) rows.push(remote);
     else if(i>=0) rows.splice(i,1);
     ledgerSync.remember(op.table,rows);
-    window.storage.set(op.table,JSON.stringify(rows));
+    if(op.table==='reminders') reminderChanges++;
+    window.storage.set(ledgerStorageKey(op.table,op.user),JSON.stringify(rows));
     if(op.table==='transactions'){ rebuildLinkedPayments(); persistLocalKeys([['debts',debts],['receivables',receivables]]); }
     if(appStarted) refreshAll();
   });
@@ -767,12 +774,15 @@
     if(currentUser?.id===detail.user) showAppToast('A change needs review. Open Account & Backup → Integrity Check.');
   });
 
+  function ledgerStorageKey(table,user){
+    return table==='reminders' && user ? 'accountReminders:'+user : table;
+  }
   async function saveLedger(table,rows,localOnly=false){
     const user = currentUser?.id;
     try{
       if(localOnly) ledgerSync.remember(table,rows);
       else ledgerSync.capture(user,table,rows);
-      const saved = await window.storage.set(table,JSON.stringify(rows));
+      const saved = await window.storage.set(ledgerStorageKey(table,user),JSON.stringify(rows));
       if(!saved) throw new Error('Device storage is unavailable');
     }catch(error){
       showAppToast('Trackr could not save this change on this device. Keep the app open and retry.');
@@ -794,7 +804,108 @@
   }
   async function saveSettings(){ try{ await window.storage.set('settings', JSON.stringify(settings)); } catch(e){ console.error(e); } }
   async function saveRecurring(){ try{ await window.storage.set('recurring', JSON.stringify(recurring)); } catch(e){ console.error(e); } }
-  async function saveReminders(){ try{ await window.storage.set('reminders', JSON.stringify(reminders)); } catch(e){ console.error(e); } }
+  async function saveReminders(){
+    reminderChanges++;
+    await saveLedger('reminders',reminders);
+    if(!currentUser) deviceReminders = reminders;
+  }
+
+  async function readReminders(key){
+    try{
+      const stored = await window.storage.get(key);
+      const rows = stored ? JSON.parse(stored.value) : [];
+      return Array.isArray(rows) ? rows : [];
+    }catch(error){
+      console.error('Could not load reminders:',error);
+      return [];
+    }
+  }
+  async function loadReminderAccount(user){
+    if(reminderAccount === user) return;
+    const rows = user ? await readReminders(ledgerStorageKey('reminders',user)) : deviceReminders;
+    if((currentUser?.id || null) !== user) return;
+    reminderAccount = user;
+    reminders = user ? ledgerSync.overlay(user,'reminders',rows) : rows;
+    ledgerSync.remember('reminders',reminders);
+  }
+
+  function syncReminders(){
+    const user = currentUser?.id;
+    if(!user || user!==reminderAccount || !navigator.onLine || document.visibilityState==='hidden') return;
+    if(reminderPull?.user === user) return reminderPull.request;
+    const update = async()=>{
+      try{
+        await ledgerSync.flush(user);
+        const revision = reminderChanges;
+        const generation = ledgerSync.generation;
+        const cloud = await window.trackrSync.pullReminders(user);
+        if(currentUser?.id!==user || revision!==reminderChanges || generation!==ledgerSync.generation) return;
+        reminderSyncError = false;
+        const next = ledgerSync.overlay(user,'reminders',cloud);
+        const current = new Map(reminders.map(row=>[row.id,ledgerSync.normalize('reminders',row)]));
+        const changed = next.length!==current.size || next.some(row=>!ledgerSync.equal(row,current.get(row.id)));
+        if(changed){
+          reminders = next;
+          ledgerSync.remember('reminders',next);
+          await window.storage.set(ledgerStorageKey('reminders',user),JSON.stringify(next));
+          if(currentUser?.id!==user) return;
+          refreshReminderViews();
+        }else renderReminderSyncStatus();
+        return true;
+      }catch(error){
+        if(currentUser?.id!==user) return;
+        reminderSyncError = true;
+        renderReminderSyncStatus();
+        console.error('Could not sync reminders:',error);
+      }
+    };
+    const pending = {user,request:update().finally(()=>{ if(reminderPull===pending) reminderPull=null; })};
+    reminderPull = pending;
+    return pending.request;
+  }
+
+  function renderReminderSyncStatus(){
+    const hint = document.getElementById('reminder-sync-status');
+    const imported = document.getElementById('import-device-reminders');
+    if(!hint || !imported) return;
+    imported.hidden = !currentUser || deviceReminders.length===0;
+    hint.textContent = !currentUser ? 'Saved on this device. Sign in to sync reminders.'
+      : reminderSyncError ? 'Reminder sync is unavailable. This device keeps your saved reminders.'
+      : 'Reminders sync across devices signed in to this account.';
+  }
+  async function importDeviceReminders(){
+    const user = currentUser?.id;
+    if(!user || !deviceReminders.length) return;
+    const button = document.getElementById('import-device-reminders');
+    button.disabled = true;
+    try{
+      // Read the cloud first so a saved copy can't replace an existing reminder with the same ID.
+      const pulled = await syncReminders();
+      if(currentUser?.id!==user) return;
+      if(!pulled){
+        showAppToast('Connect to the internet to sync the reminders saved on this device.');
+        return;
+      }
+      const known = new Set(reminders.map(row=>row.id));
+      for(const {op} of ledgerSync.journal(user)) if(op.table==='reminders') known.add(op.id);
+      reminders = [...reminders,...deviceReminders.filter(row=>!known.has(row.id))];
+      await saveReminders();
+      await window.storage.delete('reminders');
+      deviceReminders = [];
+      refreshReminderViews();
+    }catch(error){
+      console.error('Could not import device reminders:',error);
+    }finally{ button.disabled = false; }
+  }
+
+  function refreshReminderViews(){
+    renderRemindersList();
+    renderRemindersUpcoming();
+    renderUpcomingCashFlow();
+    updateBellBadge();
+    if(document.getElementById('notifications-overlay').classList.contains('open')) renderNotificationsList();
+    maybeFireDueNotifications();
+  }
   function saveGoals(localOnly=false){ return saveLedger('goals',goals,localOnly); }
   async function saveAccounts(){
     try{ await window.storage.set('accounts', JSON.stringify(accounts)); } catch(e){ console.error(e); }
@@ -900,8 +1011,12 @@
   async function hardClearAllLocalDataNoSync(){
     await clearFinancialDataNoSync();
     categories = defaultCategories(); recurring = []; reminders = []; accounts = defaultAccounts();
+    deviceReminders = [];
+    reminderChanges++;
+    ledgerSync.remember('reminders',[]);
+    await window.storage.delete('reminders');
     await persistLocalKeys([
-      ['categories', categories], ['recurring', recurring], ['reminders', reminders], ['accounts', accounts]
+      ['categories', categories], ['recurring', recurring], [ledgerStorageKey('reminders',currentUser?.id), reminders], ['accounts', accounts]
     ]);
     // Stored under its own key, separate from the arrays above, so it wasn't being touched by any
     // of this - a marker recorded against one account's records was surviving logout intact, then
@@ -914,7 +1029,7 @@
   // performCloudResetDelete's purge-before-delete step can never drift out of sync with what it's
   // about to delete (a previous version of this purge only covered 4 of these 7 tables, which let
   // a queued write for categories/accounts/dismissed_duplicates survive and replay afterward).
-  const RESET_CLOUD_TABLES = ['transactions','debts','goals','budgets','accounts','categories','dismissed_duplicates'];
+  const RESET_CLOUD_TABLES = ['transactions','debts','goals','budgets','accounts','categories','dismissed_duplicates','reminders'];
   // Performs the cloud-delete half of Reset Everything, and is also how resumeInterruptedResetIfAny
   // finishes one that got interrupted. Writes a durable "resetInProgress" marker (window.storage,
   // not an in-memory variable - it must survive the tab being killed) before starting, so an
@@ -927,6 +1042,7 @@
   async function performCloudResetDelete(userId, opts){
     const silent = !!(opts && opts.silent);
     try{ await window.storage.set('resetInProgress', JSON.stringify({ userId, startedAt: Date.now() })); }catch(e){}
+    reminderChanges++;
     await clearLedgerJournal(userId);
     if(window.trackrSync.purgeQueuedTables) await window.trackrSync.purgeQueuedTables(RESET_CLOUD_TABLES);
     const results = await window.trackrSync.deleteAllCloudDataForUser(userId);
@@ -1161,7 +1277,8 @@
     const profileName = currentUser?.user_metadata?.full_name;
     const firstName = typeof profileName === 'string' ? profileName.trim().split(/\s+/)[0] : '';
     const titles = { home: firstName ? greeting + ', ' + firstName : greeting, insights:'Insights', add:editingId ? 'Edit Entry' : 'Add Entry', reports:'Reports', more:'More' };
-    setText('page-title', section?.querySelector('h2')?.textContent || titles[tabName] || '');
+    setText('page-title', subName==='reminders' ? 'Reminders' : section?.querySelector('h2')?.textContent || titles[tabName] || '');
+    if(section?.id==='more-sub-reminders') syncReminders();
   }
   function pushNavState(tabName, sub){
     const newState = { tab: tabName, sub: sub || null };
@@ -3093,8 +3210,9 @@
   }
   function renderRemindersList(){
     const container = document.getElementById('reminders-list'); if(!container) return;
+    renderReminderSyncStatus();
     container.innerHTML='';
-    if(reminders.length===0){ container.innerHTML = '<p class="empty-note">No reminders set yet. Add one below.</p>'; return; }
+    if(reminders.length===0){ container.innerHTML = '<p class="card empty-note">No reminders yet.</p>'; return; }
     const withStatus = reminders.map(r=>({ r, status: reminderStatus(r, Math.max(3, r.remindDaysBefore||0)) }));
     withStatus.sort((a,b)=>{
       if(!!a.status !== !!b.status) return a.status ? -1 : 1;
@@ -3104,20 +3222,24 @@
     withStatus.forEach(({r,status})=>{
       const card = document.createElement('div'); card.className='reminder-card';
       const repeatLabel = r.repeat==='monthly' ? `Every month on the ${r.dueDay}${ordinalSuffix(r.dueDay)}` : `One-time · ${formatHuman(r.dueDate)}`;
-      const remindLabel = r.remindDaysBefore>0 ? ` · Daily nudge from ${r.remindDaysBefore} day${r.remindDaysBefore===1?'':'s'} before` : '';
+      const remindLabel = r.remindDaysBefore>0 ? `Starts ${r.remindDaysBefore} day${r.remindDaysBefore===1?'':'s'} before` : '';
+      const id = escapeHtml(r.id);
       card.innerHTML = `
         <div class="reminder-card-top">
-          <div>
-            <div class="reminder-name">${escapeHtml(r.title)}</div>
-            <div class="reminder-meta">${repeatLabel}${r.amount? ' · '+fmt(r.amount):''}${remindLabel}</div>
-            ${r.note? `<div class="reminder-meta">${escapeHtml(r.note)}</div>`:''}
-          </div>
-          ${ status ? `<span class="reminder-status ${status.overdue?'overdue':'upcoming'}">${reminderStatusLabel(status)}</span>` : '' }
+          <h2 class="reminder-name">${escapeHtml(r.title)}</h2>
+          ${status ? `<span class="reminder-status ${status.overdue?'overdue':'upcoming'}">${reminderStatusLabel(status)}</span>`
+            : r.repeat==='once' && r.lastDismissedPeriod==='done' ? '<span class="reminder-status">Done</span>' : ''}
         </div>
+        <div class="reminder-details">
+          <span>${escapeHtml(repeatLabel)}</span>
+          ${r.amount ? `<strong>${escapeHtml(fmt(r.amount))}</strong>` : ''}
+          ${remindLabel ? `<span class="reminder-lead">${remindLabel}</span>` : ''}
+        </div>
+        ${r.note ? `<p class="reminder-note">${escapeHtml(r.note)}</p>` : ''}
         <div class="reminder-actions">
-          ${ status ? `<button class="btn-pill btn-outline dismiss-reminder-btn" data-id="${r.id}">Mark Done</button>` : '' }
-          <button class="icon-btn-sm edit-reminder-btn" data-id="${r.id}" aria-label="Edit reminder">${icon('edit',14)}</button>
-          <button class="icon-btn-sm del-reminder-btn" data-id="${r.id}" aria-label="Delete reminder">${icon('trash',14)}</button>
+          ${status ? `<button class="btn-pill btn-outline dismiss-reminder-btn" data-id="${id}">Mark Done</button>` : ''}
+          <button class="icon-btn-sm edit-reminder-btn" data-id="${id}" aria-label="Edit reminder">${icon('edit',14)}</button>
+          <button class="icon-btn-sm del-reminder-btn" data-id="${id}" aria-label="Delete reminder">${icon('trash',14)}</button>
         </div>
       `;
       container.appendChild(card);
@@ -3128,17 +3250,18 @@
   }
   async function dismissReminder(id){
     const r = reminders.find(x=>x.id===id); if(!r) return;
-    const status = reminderStatus(r);
-    r.lastDismissedPeriod = status ? status.periodKey : (r.repeat==='once' ? 'done' : toLocalDateStr(new Date()).slice(0,7));
+    const status = reminderStatus(r, Math.max(3,r.remindDaysBefore||0));
+    if(!status) return;
+    r.lastDismissedPeriod = status.periodKey;
     playSfx('reminder');
     await saveReminders();
-    refreshAll();
+    refreshReminderViews();
   }
   async function deleteReminder(id){
     if(!confirm('Delete this reminder?')) return;
     reminders = reminders.filter(r=>r.id!==id);
     await saveReminders();
-    refreshAll();
+    refreshReminderViews();
   }
   async function handleAddReminder(e){
     e.preventDefault();
@@ -3160,20 +3283,22 @@
     if(remindDaysBefore>30) remindDaysBefore = 30;
     if(editingReminderId){
       const r = reminders.find(x=>x.id===editingReminderId);
-      if(r){
-        r.title = title; r.repeat = repeat; r.dueDay = dueDay; r.dueDate = dueDate; r.amount = amount; r.note = note; r.remindDaysBefore = remindDaysBefore;
+      if(!r){ showAppToast('This reminder was removed on another device.'); return; }
+      const scheduleChanged = r.repeat!==repeat || r.dueDay!==dueDay || r.dueDate!==dueDate;
+      Object.assign(r,{title,repeat,dueDay,dueDate,amount,note,remindDaysBefore});
+      if(scheduleChanged){
         r.lastDismissedPeriod = null;
         clearNotifiedFor(r.id);
       }
       editingReminderId = null;
     } else {
-      reminders.push({ id:'rem_'+Date.now()+'_'+Math.random().toString(36).slice(2,5), title, repeat, dueDay, dueDate, amount, note, remindDaysBefore, lastDismissedPeriod:null });
+      reminders.push({ id:uuid(), title, repeat, dueDay, dueDate, amount, note, remindDaysBefore, lastDismissedPeriod:null });
     }
     await saveReminders();
     document.getElementById('add-reminder-form').reset();
     document.getElementById('add-reminder-form').style.display='none';
     document.querySelector('#add-reminder-form button[type="submit"]').textContent = 'Save Reminder';
-    refreshAll();
+    refreshReminderViews();
   }
   function startEditReminder(id){
     const r = reminders.find(x=>x.id===id); if(!r) return;
@@ -3191,8 +3316,14 @@
     document.getElementById('reminder-note').value = r.note || '';
     document.querySelector('#add-reminder-form button[type="submit"]').textContent = 'Update Reminder';
     const form = document.getElementById('add-reminder-form');
-    form.style.display = 'block';
-    form.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    showReminderEditor();
+  }
+  function showReminderEditor(){
+    const form = document.getElementById('add-reminder-form');
+    form.style.display = '';
+    form.querySelector('h2').textContent = editingReminderId ? 'Edit reminder' : 'New reminder';
+    form.scrollIntoView({block:'nearest'});
+    document.getElementById('reminder-title').focus({preventScroll:true});
   }
   function updateNotifPermissionStatus(){
     const el = document.getElementById('notif-permission-status'); if(!el) return;
@@ -3464,12 +3595,14 @@
         // this first, rather than after uploading the restored data, avoids a brief window
         // where a delete running late could wipe out the very data just restored.)
         if(currentUser){
+          reminderChanges++;
           await clearLedgerJournal(currentUser.id);
           if(window.trackrSync.purgeQueuedTables) await window.trackrSync.purgeQueuedTables(['transactions','debts','goals','budgets']);
           const results = await window.trackrSync.deleteAllCloudDataForUser(currentUser.id);
           const failed = Object.keys(results).filter(t=> !results[t]);
           if(failed.length>0){
             showAppToast(`Couldn't clear cloud ${failed.join(', ')} before restoring — check your connection and try again`);
+            if(failed.includes('reminders')) return;
           }
         }
 
@@ -3487,7 +3620,12 @@
         categoryMeta[categoryMetaScopeKey()] = (data.categoryMeta && typeof data.categoryMeta==='object' && !Array.isArray(data.categoryMeta)) ? data.categoryMeta : {};
         settings = data.settings || { currency:'₹' }; budgets = data.budgets || {}; debts = Array.isArray(data.debts) ? data.debts : [];
         receivables = Array.isArray(data.receivables) ? data.receivables : [];
-        recurring = Array.isArray(data.recurring) ? data.recurring : []; reminders = Array.isArray(data.reminders) ? data.reminders : [];
+        recurring = Array.isArray(data.recurring) ? data.recurring : [];
+        reminders = Array.isArray(data.reminders) ? data.reminders.map(row=>({...row,id:uuid()})) : [];
+        if(!currentUser) deviceReminders = reminders;
+        reminderChanges++;
+        ledgerSync.remember('reminders',[]);
+        if(currentUser) ledgerSync.capture(currentUser.id,'reminders',reminders);
         goals = Array.isArray(data.goals) ? data.goals : [];
         accounts = Array.isArray(data.accounts) && data.accounts.length ? data.accounts : defaultAccounts();
         remapRestoredIds({ transactions, debts, receivables, goals });
@@ -3510,7 +3648,7 @@
         await persistLocalKeys([
           ['transactions', transactions], ['debts', debts], ['receivables', receivables],
           ['goals', goals], ['budgets', budgets], ['categories', categories], ['categoryMeta', categoryMeta], ['settings', settings],
-          ['recurring', recurring], ['reminders', reminders], ['accounts', accounts],
+          ['recurring', recurring], [ledgerStorageKey('reminders',currentUser?.id), reminders], ['accounts', accounts],
           ['duplicateDismissals', duplicateDismissals]
         ]);
         if(currentUser){
@@ -4429,21 +4567,17 @@
     renderGoalsSummaryInsights();
     renderGoalsOverview();
     renderGoalsList();
-    renderRemindersUpcoming();
     renderRecurringDueCard();
-    renderUpcomingCashFlow();
     renderTrendChart();
     renderReports();
     renderHistory();
     renderBudgetSetList();
     renderDebtsList();
-    renderRemindersList();
+    refreshReminderViews();
     renderRecurringChips();
     renderAddTodayList();
     renderLastBackupNote();
     renderBackupNag();
-    updateBellBadge();
-    maybeFireDueNotifications();
     renderDesktopExtras();
   }
 
@@ -5737,9 +5871,10 @@
         const card=document.createElement('div');
         card.className='card';
         const title=document.createElement('strong');
-        title.textContent=op.table==='goals' ? 'Savings goal change to review' : 'Transaction change to review';
+        title.textContent=op.table==='goals' ? 'Savings goal change to review' : op.table==='reminders' ? 'Reminder change to review' : 'Transaction change to review';
         const describe=row=>{
           if(!row) return 'No record';
+          if(op.table==='reminders') return [row.title,row.dueDate || ('Day '+row.dueDay),fmt(row.amount),row.note].filter(Boolean).join(' · ');
           if(op.table==='transactions') return [row.date,row.category,row.account,fmt(row.amount),row.note].filter(Boolean).join(' · ');
           return [row.name,fmt(goalSaved(row))+' saved',fmt(row.target)+' target',row.note].filter(Boolean).join(' · ');
         };
@@ -6101,9 +6236,15 @@
           const b = e.newValue ? JSON.parse(e.newValue) : {};
           budgets = (b && typeof b==='object' && !Array.isArray(b)) ? b : {};
           refreshAll();
-        } else if(key==='reminders'){
-          reminders = e.newValue ? JSON.parse(e.newValue) : [];
-          if(!Array.isArray(reminders)) reminders = [];
+        } else if(key==='reminders' || key===ledgerStorageKey('reminders',currentUser?.id)){
+          const rows = e.newValue ? JSON.parse(e.newValue) : [];
+          if(key==='reminders') deviceReminders = Array.isArray(rows) ? rows : [];
+          if(!currentUser || key!=='reminders'){
+            reminderChanges++;
+            reminders = Array.isArray(rows) ? rows : [];
+            if(currentUser) reminders = ledgerSync.overlay(currentUser.id,'reminders',reminders);
+            ledgerSync.remember('reminders',reminders);
+          }
           refreshAll();
         } else if(key==='goals'){
           goals = e.newValue ? JSON.parse(e.newValue) : [];
@@ -6416,6 +6557,7 @@
       await saveSettings();
     });
 
+    document.getElementById('import-device-reminders').addEventListener('click',importDeviceReminders);
     document.getElementById('show-add-reminder-btn').addEventListener('click', ()=>{
       editingReminderId = null;
       document.getElementById('add-reminder-form').reset();
@@ -6424,7 +6566,7 @@
       document.getElementById('reminder-monthly-field').style.display = 'block';
       document.getElementById('reminder-once-field').style.display = 'none';
       document.querySelector('#add-reminder-form button[type="submit"]').textContent = 'Save Reminder';
-      document.getElementById('add-reminder-form').style.display='block';
+      showReminderEditor();
     });
     document.getElementById('cancel-add-reminder-btn').addEventListener('click', ()=>{
       editingReminderId = null;
@@ -6704,6 +6846,7 @@
   async function attachUserAndSync(user, refreshAfter){
     currentUser = user || null;
     syncAccountStatusUI();
+    await loadReminderAccount(currentUser?.id || null);
     if(!currentUser) return;
     try{
       // Must run before maybeOfferLocalDataMerge/the pull below - if the previous session's Reset
@@ -6711,6 +6854,7 @@
       // that reset, not real data to offer merging into the cloud, and finishing the reset (which
       // wipes it) has to happen before anything else reads or persists it.
       await resumeInterruptedResetIfAny(currentUser.id);
+      const remindersReady = syncReminders();
       await maybeOfferLocalDataMerge(currentUser.id);
       await window.trackrSync.retryPendingWrites();
       await ledgerSync.flush(user.id);
@@ -6862,6 +7006,7 @@
       }
       if(cloud.transactions && cloud.debts && cloud.receivables) rebuildLinkedPayments();
       await persistLocalKeys(toPersist);
+      await remindersReady;
       ledgerSync.flush(user.id).catch(console.error);
       if(pullFailed && !editedDuringPull){
         // Same standard as the OTP/sync-rejection logging elsewhere - log the ACTUAL reason
@@ -7026,6 +7171,8 @@
     resetHideBalancesTimer();
     setInterval(maybeFireDueNotifications, 5*60*1000);
     window.addEventListener('online', ()=>{ if(currentUser) attachUserAndSync(currentUser,true); });
+    document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') syncReminders(); });
+    setInterval(syncReminders,30000);
   }
 
   async function init(){
