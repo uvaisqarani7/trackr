@@ -1,0 +1,19 @@
+# Trackr progress
+
+## Production release v83
+
+[PR #84](https://github.com/uvaisqarani7/trackr/pull/84) brings the Ember redesign, owner-scoped reminder sync, and themed dropdowns and calendars to [production](https://trackr-fgj.pages.dev/). The verified application revision is `778702c` on `design/ember-dashboard`. The release documentation does not change the tested application files.
+
+The owner reported all 15 desktop and mobile checks passed and approved production release. Release verification included 14 Node tests with 38 embedded money checks, linked partial EMI payments, ledger totals, dated contributions, and a Chromium v75 → v83 → v75 rehearsal with backup restore and offline reopening. A separate read-only inspection confirmed the live reminder schema, revision trigger and owner-scoped permissions match `database/reminder-sync.sql`. This release applies no SQL changes.
+
+The previous production build was v75 at `494dfde` ([Cloudflare deployment](https://dash.cloudflare.com/?to=/b8a4ee6eecfc85a9287e8411fe7c9574/pages/view/trackr/8e79db71-6664-4a6a-8741-7072a70aa5f5)). For a frontend rollback, a Cloudflare Pages operator can select that deployment if it remains available. The v75 Git revision is also available for a code rollback through review. Use **Profile & Backup → Backup Data** for a device export. A local export and restore were rehearsed. The availability of a Supabase-managed backup and dashboard rollback permissions were not independently verified.
+
+The [design preview](https://design-ember-dashboard.trackr-fgj.pages.dev/) remains available for device testing. Earlier preview builds introduced the Ember rail and mobile dock (v80), reminder sync and device import (v81), and themed form controls (v82).
+
+## Themed form controls
+
+The v82 review build is based on redesign commit `500d2df`. It replaces 13 single-choice dropdowns and 15 date fields, including dynamically rendered payment and contribution forms, with shared Ember controls. Existing form values, validation and event handlers continue to drive the app.
+
+All 14 Node tests passed, including 38 money-math checks. Chromium coverage included Light and Dark desktop and touch layouts down to 320 px, Reports, History, Add Entry, savings contributions, debt payments, EMI prefill, one-time reminder dates, and the balance privacy timeout. A browser upgrade from v81 to v82 preserved a sample entry and reopened the cached app shell and picker assets offline.
+
+The v83 follow-up in [PR #86](https://github.com/uvaisqarani7/trackr/pull/86) addresses physical-device feedback on the mobile calendar. It centers the popup with equal side spacing and reduces vertical spacing. Chromium checks in both themes at 320, 390 and 430 px covered the weekly and custom Reports calendars, month navigation, date selection, typed-date validation and scrolling on a short viewport. The v82 desktop layout matched v83 at 1440 px. All three app-shell tests passed, and an installed v82 browser session upgraded to v83 with its sample entry and offline picker assets intact.

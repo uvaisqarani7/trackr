@@ -1,0 +1,21 @@
+# Trackr testing
+
+Run from the repository root with a recent Node release and Python 3. The commands apply to both branches where the relevant files exist.
+
+```sh
+node --test tests/*.test.cjs
+python3 -m http.server 4173
+```
+
+Open `http://localhost:4173/` for the UI and `http://localhost:4173/test.html` for browser money tests. Cloudflare Pages serves the root directly. The recorded build settings used **None** for framework, `exit 0` for the build command and `.` for output. Use sample data or an isolated account for write tests.
+
+| Area | Regression checks |
+| --- | --- |
+| Ledger | Verify debit/credit totals, debt linkage and partial EMI payments, goals and dated contributions, reports, backup and restore. A contribution must leave the ledger balance intact. |
+| Account sync | Use two browser profiles. Edit separate records, retry offline changes after reload, and verify independent edits, conflict review and deletes. Check account isolation and legacy local data. |
+| Reminders (v81) | Import an existing device-only reminder and create a new one-time reminder on the phone. Confirm both show on desktop, then check edits, monthly/one-time completion, deletion, offline replay, Coming up and the bell. Test the same account across devices and a separate account. |
+| Navigation and layout | Check both themes, compact and expanded desktop, pointer and wheel over every icon, keyboard focus, More on a short viewport, and browser Back/Forward. Check 320–430 px mobile widths, five bottom tabs, calculator clearance, one Add Entry heading and long reminder text. |
+| Dropdowns and dates | In both themes, open a long Reports category list and scroll to the last option. Verify typeahead, arrows, Enter, and Escape. Change the entry type and confirm its category list refreshes. In a custom date range, check calendar navigation, typed `YYYY-MM-DD`, Today, Clear and report updates. Check that a blank required date blocks submission and that a future entry date is refused. Repeat on a narrow, short touch viewport and open a date picker inside a dynamically rendered payment or contribution form. |
+| Install and update | On the preview branch, run the shell tests. Upgrade an existing installed copy using **Profile & Backup → Check for Updates**. Confirm page build, matching assets, preserved data and offline reopening. A stale or incomplete deployment must not replace the active shell. |
+
+For preview shell changes, update the version references and regenerate the SHA-256 values in `sw.js` for changed stylesheets or scripts. Record whether checks used fixtures, live accounts or the user's own devices.
