@@ -1,6 +1,6 @@
 # Trackr design system
 
-This guide describes the v81 design preview. Its visual reference is CodeXr UI Dashboard v29 (Ember CRM). Trackr uses its own finance data, layouts and local assets. [Design reference](https://codexrui.com/components/dashboard-v29)
+This guide describes the v83 Ember design. Its visual reference is CodeXr UI Dashboard v29 (Ember CRM). Trackr uses its own finance data, layouts and local assets. [Design reference](https://codexrui.com/components/dashboard-v29)
 
 | Area | Approved direction |
 | --- | --- |

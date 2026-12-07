@@ -5,10 +5,10 @@ Trackr is a personal money manager with income and expense entries, wallets, bud
 | Area | Implementation |
 | --- | --- |
 | Runtime | Static `index.html`, `css/` and browser JavaScript under `js/`. No framework or build step. Chart.js and jsPDF support charts and PDF reporting. |
-| Main workflows | `js/app.js` wires the views and forms. `js/money-math.js` handles calculations and EMI allocations. `js/overview.js` and `css/ember.css` are used by the design preview. |
+| Main workflows | `js/app.js` wires the views and forms. `js/money-math.js` handles calculations and EMI allocations. `js/overview.js` and `css/ember.css` implement the Ember design. `js/form-pickers.js` and `css/form-pickers.css` provide the shared dropdowns and calendars. |
 | Device storage | `js/storage.js` uses localStorage and an IndexedDB mirror. The service worker caches the app shell for installed/offline use. |
 | Cloud | `js/supabase.js` handles the account client and data access. Email/password auth, email verification/recovery and guest use are supported. Account-owned rows stay behind row-level security. |
-| Ledger sync | `js/ledger-sync.js` journals records by account, replays offline writes and checks revisions. Independent edits can merge. Conflicts are available from **Profile & Backup → Run Check**. The journal covers transactions and goals in production and adds reminders in v81. |
+| Ledger sync | `js/ledger-sync.js` journals records by account, replays offline writes and checks revisions. Independent edits can merge. Conflicts are available from **Profile & Backup → Run Check**. The v83 production journal covers transactions, goals, and reminders. |
 | Hosting | Cloudflare Pages serves the repository root. [Production](https://trackr-fgj.pages.dev/) · [Design preview](https://design-ember-dashboard.trackr-fgj.pages.dev/) |
 
-`database/ledger-sync.sql` contains ledger revision and goal-history changes. `database/reminder-sync.sql` adds owner-scoped reminders for v81. Existing reminders from earlier builds live locally until the user imports them from the originating device in v81. Reminder schedule, completion, edits and deletion can then sync. Browser permission and notification delivery depend on the device and the app being open.
+`database/ledger-sync.sql` contains ledger revision and goal-history changes. `database/reminder-sync.sql` adds owner-scoped reminders for v81. Existing reminders from earlier builds live locally until the user imports them from the originating device. Reminder schedule, completion, edits and deletion can then sync. Browser permission and notification delivery depend on the device and the app being open.
