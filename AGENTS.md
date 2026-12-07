@@ -6,3 +6,10 @@
 - Preserve approved navigation, the in-app calculator, the two preview themes and mobile overflow behavior. Apply visual changes only to the requested area.
 - For preview releases, keep the build meta tag, versioned local asset URLs, `SW_VERSION` and service-worker asset digests in agreement. Test a real upgrade from an existing install before presenting the new build as verified.
 - Use fixtures or dedicated test accounts. Keep real transaction and reminder details, credentials, tokens, codes and service-role keys out of commits, reports and screenshots. Record tested paths, commit/build and open feedback in `PROGRESS.md`; open a separate project chat for each focused task.
+
+## UI/UX review workflow
+
+- After implementing and testing a UI/UX change, commit it to a separate review branch and prepare a Cloudflare Pages preview for physical-device testing.
+- Share a preview URL that opens on desktop and mobile without requiring ChatGPT authentication. Preserve Trackr's existing authentication and security protections.
+- Wait for the user's approval after device testing before merging into the target branch. A production merge always requires the user's explicit approval.
+- Update the relevant Markdown documentation after meaningful changes. Reuse completed test results and deployments when they cover the current build.

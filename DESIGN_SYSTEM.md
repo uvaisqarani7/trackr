@@ -9,6 +9,7 @@ This guide describes the v81 design preview. Its visual reference is CodeXr UI D
 | Desktop | A compact rail expands to show labels and remembers the choice. Keep icons centered and fully visible during hover tilt, proximity zoom and wheel zoom. The active indicator glides. More stays reachable when shortcuts scroll in short windows. Wallets opens from More. |
 | Mobile | Keep Home, Insights, Add, Reports and More in the bottom dock. Keep the calculator clear of it. Add/Edit Entry uses one visible page heading. |
 | Reminders | Keep one page title, wrapped date/amount/nudge details and notes, readable status, and reachable actions. The add/edit form opens above the list. |
+| Dropdowns and dates | Use the shared Ember pickers for single-choice lists and date fields. Use rounded, scrollable card surfaces with a checkmark for the chosen option and coral accents for selected dates. On mobile, center the compact calendar in the visible viewport with equal side spacing. Keep calendar actions reachable on short screens and support direct date entry, keyboard navigation and Escape to return focus. |
 | Accessibility | Keep strong contrast in both themes, visible keyboard focus and accessible icon labels. Respect reduced motion. Test narrow widths and short heights before changing animation or fixed controls. |
 
 The exact recordings and every original template detail could not be reliably recovered. Preserve the behavior visible in the committed preview and use current user feedback for any further redesign.

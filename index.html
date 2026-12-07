@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="trackr-build" content="v81">
+<meta name="trackr-build" content="v83">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Trackr — Track. Manage. Grow.</title>
 <link rel="manifest" href="manifest.json">
@@ -30,8 +30,9 @@
 <meta name="apple-mobile-web-app-title" content="Trackr">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preload" href="fonts/outfit-variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=v81">
-<link rel="stylesheet" href="css/ember.css?v=v81">
+<link rel="stylesheet" href="css/styles.css?v=v83">
+<link rel="stylesheet" href="css/ember.css?v=v83">
+<link rel="stylesheet" href="css/form-pickers.css?v=v83">
 </head>
 <body>
 
@@ -408,27 +409,27 @@
         </div>
 
         <div class="period-inputs">
-          <input type="date" id="period-daily" style="display:inline-block">
+          <input type="date" id="period-daily" aria-label="Report day" style="display:inline-block">
           <span class="period-hint" id="hint-daily">Shows entries for this exact day.</span>
 
-          <input type="date" id="period-weekly" style="display:none">
+          <input type="date" id="period-weekly" aria-label="Date in report week" style="display:none">
           <span class="period-hint" id="hint-weekly" style="display:none">Pick any date — shows that full week (Mon–Sun).</span>
 
-          <input type="date" id="period-monthly" style="display:none">
+          <input type="date" id="period-monthly" aria-label="Date in report month" style="display:none">
           <span class="period-hint" id="hint-monthly" style="display:none">Pick any date — shows that whole calendar month.</span>
 
           <div id="period-custom" style="display:none; gap:8px; align-items:center;">
-            <input type="date" id="period-start"> <span style="color:var(--ink-soft); font-size:13px; font-weight:700;">to</span> <input type="date" id="period-end">
+            <input type="date" id="period-start" aria-label="Report start date"> <span style="color:var(--ink-soft); font-size:13px; font-weight:700;">to</span> <input type="date" id="period-end" aria-label="Report end date">
           </div>
         </div>
 
         <div class="filter-row">
-          <select id="filter-type">
+          <select id="filter-type" aria-label="Report entry type">
             <option value="all">All Types</option>
             <option value="income">Credit only</option>
             <option value="expense">Debit only</option>
           </select>
-          <select id="filter-category">
+          <select id="filter-category" aria-label="Report category">
             <option value="all">All Categories</option>
           </select>
         </div>
@@ -551,16 +552,16 @@
           </div>
           <div id="history-filters-panel" class="history-filters-panel">
             <div class="filter-row">
-              <select id="history-filter-type">
+              <select id="history-filter-type" aria-label="History entry type">
                 <option value="all">All Types</option>
                 <option value="income">Credit only</option>
                 <option value="expense">Debit only</option>
               </select>
-              <select id="history-filter-category"><option value="all">All Categories</option></select>
-              <select id="history-filter-account"><option value="all">All Wallets</option></select>
+              <select id="history-filter-category" aria-label="History category"><option value="all">All Categories</option></select>
+              <select id="history-filter-account" aria-label="History wallet"><option value="all">All Wallets</option></select>
             </div>
             <div class="filter-row">
-              <select id="history-filter-daterange">
+              <select id="history-filter-daterange" aria-label="History date range">
                 <option value="all">All time</option>
                 <option value="this_month">This month</option>
                 <option value="last_month">Last month</option>
@@ -568,7 +569,7 @@
                 <option value="this_year">This year</option>
                 <option value="custom">Custom range…</option>
               </select>
-              <select id="history-filter-sort">
+              <select id="history-filter-sort" aria-label="History sort order">
                 <option value="date_desc">Date: Newest first</option>
                 <option value="date_asc">Date: Oldest first</option>
                 <option value="amount_desc">Amount: Highest first</option>
@@ -884,7 +885,7 @@
             <button class="theme-toggle" id="hide-balances-toggle" role="switch" aria-checked="false" aria-label="Toggle hide balances"><span class="theme-toggle-thumb"></span></button>
           </div>
           <div id="hide-balances-timeout-row" style="display:none; margin-top:14px; justify-content:space-between; align-items:center; gap:10px;">
-            <label style="font-size:13px; color:var(--ink-soft); font-weight:700;">Auto re-hide after</label>
+            <label for="hide-balances-timeout" style="font-size:13px; color:var(--ink-soft); font-weight:700;">Auto re-hide after</label>
             <select id="hide-balances-timeout" style="padding:7px 10px; border:1.5px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink);">
               <option value="1">1 min</option>
               <option value="5">5 min</option>
@@ -902,7 +903,7 @@
           </div>
           <p style="margin:10px 0 0; font-size:12px; color:var(--ink-soft); line-height:1.5;">This is a quick deterrent to keep casual snoopers out &mdash; not real security. There's no server, so the PIN is stored only on this device and isn't salted or rate-limited; anyone with access to the device's storage could bypass it.</p>
           <div id="app-lock-timeout-row" style="display:none; margin-top:14px; justify-content:space-between; align-items:center; gap:10px;">
-            <label style="font-size:13px; color:var(--ink-soft); font-weight:700;">Auto-lock after</label>
+            <label for="app-lock-timeout" style="font-size:13px; color:var(--ink-soft); font-weight:700;">Auto-lock after</label>
             <select id="app-lock-timeout" style="padding:7px 10px; border:1.5px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink);">
               <option value="1">1 min</option>
               <option value="5">5 min</option>
@@ -1308,11 +1309,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="js/money-math.js?v=v81"></script>
-<script src="js/storage.js?v=v81"></script>
-<script src="js/ledger-sync.js?v=v81"></script>
-<script src="js/supabase.js?v=v81"></script>
-<script src="js/overview.js?v=v81"></script>
-<script src="js/app.js?v=v81"></script>
+<script src="js/money-math.js?v=v83"></script>
+<script src="js/storage.js?v=v83"></script>
+<script src="js/ledger-sync.js?v=v83"></script>
+<script src="js/supabase.js?v=v83"></script>
+<script src="js/overview.js?v=v83"></script>
+<script src="js/form-pickers.js?v=v83"></script>
+<script src="js/app.js?v=v83"></script>
 </body>
 </html>
