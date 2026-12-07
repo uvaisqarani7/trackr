@@ -4,6 +4,7 @@
   const selector = 'select:not([multiple]):not([size]), input[type="date"]';
   const enhanced = new WeakMap();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const mobile = matchMedia('(max-width: 780px)');
   const dateFormat = options => new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', ...options });
   const shortDate = dateFormat({ day: '2-digit', month: 'short', year: 'numeric' });
   const fullDate = dateFormat({ dateStyle: 'full' });
@@ -161,20 +162,24 @@
     }
     const anchor = field.trigger.getBoundingClientRect();
     const viewport = window.visualViewport;
-    const left = (viewport?.offsetLeft || 0) + 8;
+    const centered = field.isDate && mobile.matches;
+    const gutter = centered ? 14 : 8;
+    const left = (viewport?.offsetLeft || 0) + gutter;
     const top = (viewport?.offsetTop || 0) + 8;
-    const right = left + (viewport?.width || innerWidth) - 16;
+    const right = left + (viewport?.width || innerWidth) - 2 * gutter;
     const bottom = top + (viewport?.height || innerHeight) - 16;
     const roomBelow = bottom - anchor.bottom - 7;
     const roomAbove = anchor.top - top - 7;
-    const width = Math.min(right - left, field.isDate ? 328 : Math.max(anchor.width, 216));
+    const preferredWidth = field.isDate ? (centered ? 308 : 328) : Math.max(anchor.width, 216);
+    const width = Math.min(right - left, preferredWidth);
     panel.style.width = width + 'px';
     const preferredHeight = Math.min(field.isDate ? Infinity : 320, panel.scrollHeight + 2);
     const above = roomBelow < preferredHeight && roomAbove > roomBelow;
     // On short screens, let the calendar overlap its anchor so its grid and actions stay reachable.
     const available = field.isDate ? bottom - top : Math.max(roomBelow, above ? roomAbove : 0);
     panel.style.maxHeight = Math.min(preferredHeight, available) + 'px';
-    panel.style.left = Math.max(left, Math.min(anchor.left, right - width)) + 'px';
+    const panelLeft = centered ? (left + right - width) / 2 : Math.max(left, Math.min(anchor.left, right - width));
+    panel.style.left = panelLeft + 'px';
     const anchoredTop = above ? anchor.top - 7 - panel.offsetHeight : anchor.bottom + 7;
     panel.style.top = Math.max(top, Math.min(anchoredTop, bottom - panel.offsetHeight)) + 'px';
     panel.classList.toggle('picker-above', above);
