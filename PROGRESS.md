@@ -14,3 +14,9 @@
 - **Pending decision.** The user still controls when the design preview is ready for production review. Further polish for Reports, Insights and debt views was discussed as a later pass. There is no verified scope for that pass yet.
 
 The old hosting move and UI proposals are historical. Current production and preview versions above come from GitHub and deployment checks. Exact earlier prototype assets, historical notification email settings and every intermediate design approval could not be independently verified.
+
+## Themed form controls
+
+The local v82 review build is based on redesign commit `500d2df`. It replaces 13 single-choice dropdowns and 15 date fields, including dynamically rendered payment and contribution forms, with shared Ember controls. Existing form values, validation and event handlers continue to drive the app. Review the result in Codex HTTP Preview on port 4173.
+
+All 14 Node tests passed, including 38 money-math checks. Chromium coverage included Light and Dark desktop and touch layouts down to 320 px, Reports, History, Add Entry, savings contributions, debt payments, EMI prefill, one-time reminder dates, and the balance privacy timeout. A browser upgrade from v81 to v82 preserved a sample entry and reopened the cached app shell and picker assets offline. Visual approval and checks on physical mobile devices are pending.
