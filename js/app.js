@@ -1254,6 +1254,7 @@
   function renderTabUI(tabName, subName = null){
     const destination = document.getElementById('view-' + tabName);
     if (!destination) return;
+    if (tabName === 'add') refreshEntryDateClock();
     const previous = document.querySelector('.view.active');
     const section = tabName === 'more' && subName ? document.getElementById('more-sub-' + subName) : null;
     const previousSection = document.querySelector('#view-more .more-sub.active');
@@ -2085,7 +2086,31 @@
     refreshAll();
     return true;
   }
-  function resetEntryDateDefault(){ document.getElementById('entry-date').value = toLocalDateStr(new Date()); }
+  let entryDateDefault = null;
+  let entryDateTimer;
+
+  function refreshEntryDateLimit(now = new Date()){
+    const input = document.getElementById('entry-date');
+    const today = toLocalDateStr(now);
+    if (input.max !== today) input.max = today;
+    // Roll forward the default on an untouched form. Keep the date in drafts and edits.
+    if (!editingId && entryDateDefault && input.value === entryDateDefault && entryDateDefault !== today) {
+      input.value = entryDateDefault = today;
+    }
+  }
+
+  function refreshEntryDateClock(){
+    const now = new Date();
+    refreshEntryDateLimit(now);
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    clearTimeout(entryDateTimer);
+    entryDateTimer = setTimeout(refreshEntryDateClock, midnight - now);
+  }
+
+  function resetEntryDateDefault(now = new Date()){
+    refreshEntryDateLimit(now);
+    document.getElementById('entry-date').value = entryDateDefault = toLocalDateStr(now);
+  }
   function selectEntryType(type){
     for (const button of document.querySelectorAll('#entry-form .type-btn')) {
       const selected = button.dataset.type === type;
@@ -2142,6 +2167,9 @@
 
   async function handleAddEntry(e){
     e.preventDefault();
+    // Native submission validates before the submit event. Refresh before reporting constraints.
+    refreshEntryDateClock();
+    if (!e.currentTarget.reportValidity()) return;
     const type = document.getElementById('entry-type').value;
     const date = document.getElementById('entry-date').value;
     const category = document.getElementById('entry-category').value;
@@ -6391,8 +6419,9 @@
   }
 
   function setDefaultDates(){
-    const today = toLocalDateStr(new Date());
-    document.getElementById('entry-date').value = today; document.getElementById('entry-date').max = today;
+    const now = new Date();
+    const today = toLocalDateStr(now);
+    resetEntryDateDefault(now);
     document.getElementById('period-daily').value = today; document.getElementById('period-weekly').value = today; document.getElementById('period-monthly').value = today;
     document.getElementById('period-start').value = today.slice(0,8)+'01'; document.getElementById('period-end').value = today;
     document.getElementById('debt-start-date').value = today;
@@ -6667,7 +6696,19 @@
     document.querySelectorAll('#entry-form .type-btn').forEach(btn=>{
       btn.addEventListener('click', ()=> selectEntryType(btn.dataset.type));
     });
-    document.getElementById('entry-form').addEventListener('submit', handleAddEntry);
+    const entryForm = document.getElementById('entry-form');
+    const entryDate = document.getElementById('entry-date');
+    entryForm.noValidate = true;
+    entryForm.addEventListener('submit', handleAddEntry);
+    entryForm.addEventListener('input', () => { entryDateDefault = null; });
+    entryDate.addEventListener('change', () => { entryDateDefault = null; });
+    entryDate.addEventListener('picker:prepare', refreshEntryDateClock);
+    window.addEventListener('focus', refreshEntryDateClock);
+    window.addEventListener('pageshow', refreshEntryDateClock);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshEntryDateClock();
+    });
+    refreshEntryDateClock();
     document.getElementById('cancel-edit-link').addEventListener('click', cancelEdit);
     document.getElementById('entry-save-recurring').addEventListener('change', (e)=>{
       const row = document.getElementById('entry-recurring-remind-row');

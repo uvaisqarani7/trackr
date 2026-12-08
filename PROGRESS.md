@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v84 fixes under review
+
+Based on production v83 at `ebae796`. Dark-theme credit and debit stamps now use an opaque white background. The Add Entry date limit refreshes at local midnight, on resume, when opening the form or calendar, and before validation. Historical selections and draft values stay intact.
+
+Chromium reproduced the v83 midnight rejection and verified today, yesterday and tomorrow at 1440 px and 390 px in Light and Dark, with clocks set to IST and America/Los_Angeles. All 14 Node tests passed, including 38 money-math checks. The v83-to-v84 service-worker upgrade preserved a local sample entry and accepted the new local date after reopening offline. Physical-device approval is pending.
+
 ## Production release v83
 
 [PR #84](https://github.com/uvaisqarani7/trackr/pull/84) brings the Ember redesign, owner-scoped reminder sync, and themed dropdowns and calendars to [production](https://trackr-fgj.pages.dev/). The verified application revision is `778702c` on `design/ember-dashboard`. The release documentation does not change the tested application files.

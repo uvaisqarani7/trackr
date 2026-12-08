@@ -338,6 +338,7 @@ body .type-btn.active { background: var(--binder); color: var(--on-binder); }
 #entry-form .amount-label { display: block; margin: 20px 0; }
 #entry-form #entry-amount { min-height: 65px; background: transparent; border-width: 0 0 1px; border-radius: 0; padding-inline: 0; font-size: 40px; font-weight: 500; letter-spacing: -.055em; }
 #entry-form .stamp-btn { margin-top: 11px; min-height: 46px; border-radius: 999px; }
+body[data-theme=dark] .stamp-overlay .stamp { background: #fff; }
 #goalsov-card .debt-overview-stat { background: var(--surface-muted); border-radius: 16px; text-align: left; padding: 14px; }
 #goalsov-card .debt-overview-amt { letter-spacing: -.04em; font-size: clamp(19px,2.2vw,34px); font-weight: 520; }
 #goalsov-card .debt-overview-track, body .goal-bar-track { background: var(--hatch),var(--surface-muted); border-radius: 99px; }

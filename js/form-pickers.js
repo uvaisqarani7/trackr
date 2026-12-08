@@ -114,7 +114,10 @@
 
     observeProperty(field, 'value');
     if (!isDate) observeProperty(field, 'selectedIndex');
-    new MutationObserver(() => sync(field)).observe(source, {
+    new MutationObserver(() => {
+      sync(field);
+      if (opened?.field === field) opened.refreshCalendar?.();
+    }).observe(source, {
       attributes: true, childList: !isDate, subtree: !isDate, characterData: !isDate
     });
     source.addEventListener('input', () => sync(field));
@@ -188,6 +191,7 @@
   function open(field) {
     if (field.source.matches(':disabled') || field.source.readOnly) return;
     close();
+    if (field.isDate) field.source.dispatchEvent(new Event('picker:prepare'));
     const panel = document.createElement('div');
     panel.className = 'picker-panel ' + (field.isDate ? 'picker-calendar' : 'picker-list');
     panel.id = field.id + '-popup-' + ++serial;
@@ -326,8 +330,8 @@
     const validator = source.cloneNode();
     validator.required = false;
     const first = parse(source.min) || date(1, 0, 1);
-    const last = parse(source.max) || date(9999, 11, 31);
-    const currentDay = today();
+    let last = parse(source.max) || date(9999, 11, 31);
+    let currentDay = today();
     const bound = value => new Date(Math.max(+first, Math.min(+last, +value)));
     let cursor = bound(parse(source.value) || currentDay);
     panel.setAttribute('role', 'dialog');
@@ -375,6 +379,7 @@
       heading.textContent = monthDate.format(start);
       prev.disabled = dayOffset(start, -1) < first;
       next.disabled = monthOffset(start, 1) > last;
+      todayButton.disabled = !allowed(iso(currentDay));
       grid.replaceChildren();
 
       const week = document.createElement('div');
@@ -410,7 +415,10 @@
           if (day.getUTCMonth() !== start.getUTCMonth()) button.classList.add('picker-outside-month');
           const available = day >= first && day <= last && allowed(value);
           if (!available) button.setAttribute('aria-disabled', 'true');
-          button.addEventListener('click', () => { if (available) choose(field, value); });
+          button.addEventListener('click', () => {
+            prepareDate();
+            if (allowed(value)) choose(field, value);
+          });
           cell.append(button);
           week.append(cell);
         }
@@ -424,7 +432,22 @@
       if (focus) focusDay();
     }
 
+    function refreshCalendar() {
+      const day = today();
+      if (validator.max === source.max && +currentDay === +day) return;
+      validator.max = source.max;
+      last = parse(source.max) || date(9999, 11, 31);
+      currentDay = day;
+      move(cursor, grid.contains(document.activeElement));
+    }
+
+    function prepareDate() {
+      source.dispatchEvent(new Event('picker:prepare'));
+      refreshCalendar();
+    }
+
     function applyDate() {
+      prepareDate();
       const value = input.value.trim();
       const formatted = /^\d{4}-\d{2}-\d{2}$/.test(value);
       if (!formatted || !allowed(value)) {
@@ -459,8 +482,11 @@
     });
     panel.querySelector('.picker-clear').addEventListener('click', () => choose(field, ''));
     const todayButton = panel.querySelector('.picker-today');
-    todayButton.disabled = !allowed(iso(currentDay));
-    todayButton.addEventListener('click', () => choose(field, iso(currentDay)));
+    todayButton.addEventListener('click', () => {
+      prepareDate();
+      const value = iso(currentDay);
+      if (allowed(value)) choose(field, value);
+    });
     grid.addEventListener('keydown', event => {
       const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7,
         Home: -cursor.getUTCDay(), End: 6 - cursor.getUTCDay() };
@@ -483,6 +509,7 @@
     });
     render();
     popup.focus = focusDay;
+    popup.refreshCalendar = refreshCalendar;
   }
 
   function outside(target) {
