@@ -1,24 +1,24 @@
 # Trackr progress
 
-## v88 Cash flow and coral refinement preview
+## Production release v88
 
-On `design/home-balance-hierarchy`, Wallets, Budget Watch and Cash Flow Trend use richer coral accents, and Net Balance metrics have more defined inset surfaces. The Home Cash flow card opens and focuses the detailed trend in Insights while retaining its day controls. The detailed chart uses the card surface with a left-aligned legend, softer guides and rounded bars. Both trend ranges, chart interactions, financial calculations and mobile card order are preserved. Physical-device approval is pending. [PR #89](https://github.com/uvaisqarani7/trackr/pull/89)
+[PR #89](https://github.com/uvaisqarani7/trackr/pull/89) carries the approved v88 application revision `a57074f` to production. Net Balance has more defined metric tiles, Wallets and the two Insights cards use deeper coral accents, and Recent activity takes the tall desktop column. Home Cash flow opens and focuses the detailed trend while keeping its day controls. Both trend ranges, chart interactions, financial calculations and mobile card order are preserved. [Trackr production](https://trackr-fgj.pages.dev/)
 
-Chromium guest fixtures covered Light and Dark at 1440, 1024, 781, 390 and 320 px. Checks covered contrast, metric insets, shortcut focus and scrolling with keyboard, mouse, touch and reduced motion, browser Back, chart filters, legend toggles, tooltips, matching trend data, empty charts and overflow. All 14 Node tests passed, including 38 money-math checks. An installed v87 browser upgraded to v88, preserved a sample entry and reopened offline.
+The owner verified v88 on desktop and mobile in both themes and approved production release. Chromium guest fixtures covered widths from 320 to 1440 px, including contrast, shortcut focus and scrolling, browser Back, chart filters, legend toggles, tooltips, matching trend data, empty charts and overflow. All 14 Node tests passed, including 38 money-math checks. An installed v87 browser upgraded to v88, preserved a sample entry and reopened offline.
 
 ## v87 Wallets and Insights preview
 
-The follow-up to v86 stays on `design/home-balance-hierarchy`. Wallets, Budget Watch and Cash Flow Trend use a softer version of the Savings Goal coral gradient and diagonal detail. Net Balance still leads Home. Budget rows and the Cash Flow Trend plot use solid insets to keep status colors, labels and series legible. The desktop chart is shorter, and mobile card order, financial calculations and controls are preserved. Physical-device approval is pending. [PR #89](https://github.com/uvaisqarani7/trackr/pull/89)
+The v87 preview explored a softer version of the Savings Goal coral gradient for Wallets, Budget Watch and Cash Flow Trend. It used solid insets for budget rows and the trend plot and shortened the desktop chart. The v88 production release supersedes this preview. [PR #89](https://github.com/uvaisqarani7/trackr/pull/89)
 
 Chromium guest fixtures covered Light and Dark at 1920, 1440, 1024, 781, 390 and 320 px. Checks covered card order, contrast and overflow, wallet balances, management links, budget status and drill-down, empty charts, and matching trend data for both ranges with pointer and touch tooltips. All 14 Node tests passed, including 38 money-math checks. An installed v86 browser session upgraded to v87, preserved a sample entry and reopened offline.
 
 ## v86 Home dashboard preview
 
-Net Balance leads with a soft coral gradient in Light and a deeper coral gradient in Dark. Savings Goal keeps its existing accent. Recent activity takes the tall desktop column, and Coming up moves below it beside Spending mix. The mobile card order and all Home data bindings are preserved. Physical-device approval is pending.
+The v86 preview introduced the coral Net Balance hero, kept the Savings Goal accent, moved Recent activity into the tall desktop column, and placed Coming up below it beside Spending mix. It preserved mobile card order and Home data bindings. The v88 production release supersedes this preview.
 
 Chromium guest fixtures covered both themes at 1440, 1024 and 390 px, the Dark compact desktop layout at 781 px, and empty and large negative balances at 320 px. Checks covered card order, contrast, overflow, ledger totals, balance privacy, keyboard and touch interactions, chart filters, activity details, agenda filters, and entry and savings shortcuts. All 14 Node tests passed, including 38 money-math checks. An installed v85 browser session upgraded to v86, kept a sample entry, loaded the new dashboard offline and saved another sample entry after local midnight.
 
-## Production release v85
+## Previous production release v85
 
 [PR #88](https://github.com/uvaisqarani7/trackr/pull/88) carries v85 to [production](https://trackr-fgj.pages.dev/). The verified application revision is `edfda52`, based on v84 at `cd9396d`. Light cards use subtle elevation, and the Savings Goals hover treatment keeps the card distinct in Light and the patterned track visible in Dark. Insights uses Ember chart labels and tooltips, with keyboard drill-down on the spending ring and a full ring for single-category spending. Reports, budgets, debts, EMIs and receivables share patterned tracks and rounded fills with their existing financial color distinctions. The approved Home charts and gauge retain their presentation.
 
