@@ -1338,9 +1338,14 @@
       const [x1,y1] = pt(start, r), [x2,y2] = pt(end, r);
       const largeArc = (end-start)>180 ? 1 : 0;
       const clickable = !!onSliceClick;
-      svg += `<path class="ring-slice" data-slice-index="${i}" d="M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2}" fill="none" stroke="${seg.color}" stroke-width="${strokeW}" stroke-linecap="round" ${clickable?'style="cursor:pointer;"':''}/>`;
+      // A full circle needs two SVG arcs. An arc back to its own start does not draw a ring.
+      const [oppositeX,oppositeY] = pt(start + 180, r);
+      const path = segments.length === 1
+        ? `M ${x1} ${y1} A ${r} ${r} 0 0 1 ${oppositeX} ${oppositeY} A ${r} ${r} 0 0 1 ${x1} ${y1}`
+        : `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2}`;
+      svg += `<path class="ring-slice" d="${path}" fill="none" stroke="${seg.color}" stroke-width="${strokeW}" stroke-linecap="round"/>`;
       if(clickable){
-        hitAreas += `<path class="ring-slice-hit" data-slice-index="${i}" d="M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2}" fill="none" stroke="transparent" stroke-width="${strokeW+22}" stroke-linecap="round" style="cursor:pointer;"/>`;
+        hitAreas += `<path class="ring-slice-hit" data-slice-index="${i}" d="${path}" fill="none" stroke="transparent" stroke-width="${strokeW+22}" stroke-linecap="round" style="cursor:pointer;"/>`;
       }
       const mid = (start+end)/2;
       const [lx,ly] = pt(mid, r+strokeW*1.65);
@@ -1350,15 +1355,22 @@
     svg += hitAreas;
     labels.forEach(l=>{
       const w=34,h=20;
-      const clickable = !!onSliceClick;
-      svg += `<g class="ring-slice-label" data-slice-index="${l.index}" ${clickable?'style="cursor:pointer;"':''}><rect x="${l.x-w/2}" y="${l.y-h/2}" width="${w}" height="${h}" rx="${h/2}" fill="${l.color}1A" stroke="${l.color}" stroke-width="1"/><text x="${l.x}" y="${l.y+4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${l.color}" font-family="Inter, sans-serif">${Math.round(l.pct)}%</text></g>`;
+      const percent = Math.round(l.pct) + '%';
+      const summary = escapeHtml(`${segments[l.index].name}, ${fmt(segments[l.index].amt)} (${percent})`);
+      svg += `<g class="ring-slice-label" data-slice-index="${l.index}" ${onSliceClick ? 'role="button" tabindex="0"' : ''}><title>${summary}</title><rect x="${l.x-w/2}" y="${l.y-h/2}" width="${w}" height="${h}" rx="${h/2}" stroke="${l.color}" stroke-width="1"/><text x="${l.x}" y="${l.y+4}" text-anchor="middle">${percent}</text></g>`;
     });
     svg += `</svg>`;
 
     container.innerHTML = `<div class="ring-svg-holder">${svg}</div><div class="ring-center"><div class="ring-center-label">${escapeHtml(centerLabel)}</div><div class="ring-center-amount mono-num">${centerAmount}</div></div>${onSliceClick ? '<div class="ring-tap-hint">Tap a slice to see its transactions</div>' : ''}`;
     if(onSliceClick){
       container.querySelectorAll('.ring-slice-hit, .ring-slice-label').forEach(el=>{
-        el.addEventListener('click', ()=> onSliceClick(segments[parseInt(el.dataset.sliceIndex,10)]));
+        const activate = () => onSliceClick(segments[Number(el.dataset.sliceIndex)]);
+        el.addEventListener('click', activate);
+        el.addEventListener('keydown', event => {
+          if(event.key!=='Enter' && event.key!==' ') return;
+          event.preventDefault();
+          activate();
+        });
       });
     }
   }
@@ -1392,7 +1404,7 @@
       const pct = total ? (amt/total*100) : 0;
       const color = categoryColor(cat);
       const row = document.createElement('div'); row.className='breakdown-row';
-      row.innerHTML = `<span class="dot" style="background:${color};"></span><span class="breakdown-name">${escapeHtml(cat)}</span><span class="breakdown-track"><span class="breakdown-fill" style="width:${pct}%; background:${color};"></span></span><span class="breakdown-amt mono-num">${fmt(amt)}</span>`;
+      row.innerHTML = `<span class="dot" style="background:${color};"></span><span class="breakdown-name">${escapeHtml(cat)}</span><span class="breakdown-track"><span class="breakdown-fill" style="width:${pct}%; --meter-ink:${color};"></span></span><span class="breakdown-amt mono-num">${fmt(amt)}</span>`;
       container.appendChild(row);
     });
   }
@@ -1880,7 +1892,7 @@
       const barColor = r.over ? 'var(--debit)' : (r.pct>=80 ? (isBlackTheme ? 'var(--warning)' : 'var(--gold)') : 'var(--credit)');
       const color = categoryColor(r.cat);
       const row = document.createElement('div'); row.className='budget-row clickable-row';
-      row.innerHTML = `<div class="budget-row-top"><span class="budget-cat-left"><span class="cat-badge sm" style="${catBadgeStyle(r.cat, color)}">${categoryInitial(r.cat)}</span><span class="budget-cat-name">${escapeHtml(r.cat)}</span></span><span class="mono-num" style="font-size:12.5px;">${fmt(r.spent)} / ${fmt(r.limit)}</span></div><div class="budget-bar-track"><div class="budget-bar-fill" style="width:${r.pct}%; background:${barColor};"></div></div>`;
+      row.innerHTML = `<div class="budget-row-top"><span class="budget-cat-left"><span class="cat-badge sm" style="${catBadgeStyle(r.cat, color)}">${categoryInitial(r.cat)}</span><span class="budget-cat-name">${escapeHtml(r.cat)}</span></span><span class="mono-num" style="font-size:12.5px;">${fmt(r.spent)} / ${fmt(r.limit)}</span></div><div class="budget-bar-track"><div class="budget-bar-fill" style="width:${r.pct}%; --meter-ink:${barColor};"></div></div>`;
       row.addEventListener('click', ()=>{
         const catTx = monthExpense.filter(t=>t.category===r.cat);
         openCategoryDetail(r.cat, `${fmt(r.spent)} of ${fmt(r.limit)} budget this month`, catTx);
@@ -1911,13 +1923,34 @@
       const tickColor = palette.getPropertyValue('--ink-soft').trim();
       const creditColor = palette.getPropertyValue('--credit').trim();
       const debitColor = palette.getPropertyValue('--debit').trim();
+      const ink = palette.getPropertyValue('--ink').trim();
+      const surface = palette.getPropertyValue('--card').trim();
+      const font = {family:'Outfit', size:11};
       charts.weekTrend = new Chart(canvas.getContext('2d'), {
         type:'bar',
         data:{ labels, datasets:[
-          { label:'Credit', data:incomeData, backgroundColor:creditColor, borderRadius:4 },
-          { label:'Debit', data:expenseData, backgroundColor:debitColor, borderRadius:4 }
+          { label:'Credit', data:incomeData, backgroundColor:creditColor },
+          { label:'Debit', data:expenseData, backgroundColor:debitColor }
         ]},
-        options:{ responsive:true, plugins:{ legend:{ position:'bottom', labels:{ font:{family:'Outfit', size:11, weight:600}, color:tickColor } } }, scales:{ y:{ beginAtZero:true, grid:{ color:gridColor }, ticks:{ color:tickColor } }, x:{ grid:{ display:false }, ticks:{ color:tickColor } } } }
+        options:{
+          responsive:true,
+          animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? false : {duration:350},
+          elements:{bar:{borderRadius:7}},
+          datasets:{bar:{maxBarThickness:24}},
+          interaction:{mode:'index', intersect:false},
+          plugins:{
+            legend:{position:'bottom', labels:{font, color:tickColor, usePointStyle:true, pointStyle:'circle', boxWidth:8, boxHeight:8}},
+            tooltip:{
+              backgroundColor:surface, borderColor:gridColor, borderWidth:1, titleColor:ink, bodyColor:ink,
+              titleFont:{...font, weight:650}, bodyFont:font, padding:10, cornerRadius:10,
+              callbacks:{label:context => `${context.dataset.label}: ${fmt(context.parsed.y)}`}
+            }
+          },
+          scales:{
+            y:{beginAtZero:true, grid:{color:gridColor}, ticks:{color:tickColor,font}},
+            x:{grid:{display:false}, ticks:{color:tickColor,font}}
+          }
+        }
       });
     }
   }
@@ -2317,7 +2350,7 @@
       const row = document.createElement('div'); row.className='breakdown-row';
       const pct = max ? (e.amt/max*100) : 0;
       const color = e.type==='income' ? incomeAvatarColor(e.category) : categoryColor(e.category);
-      row.innerHTML = `<span class="dot" style="background:${color};"></span><span class="breakdown-name">${escapeHtml(e.category)} <span style="color:var(--ink-soft); font-size:10.5px;">(${e.type==='income'?'Credit':'Debit'})</span></span><span class="breakdown-track"><span class="breakdown-fill" style="width:${pct}%; background:${color};"></span></span><span class="breakdown-amt mono-num">${fmt(e.amt)}</span>`;
+      row.innerHTML = `<span class="dot" style="background:${color};"></span><span class="breakdown-name">${escapeHtml(e.category)} <span style="color:var(--ink-soft); font-size:10.5px;">(${e.type==='income'?'Credit':'Debit'})</span></span><span class="breakdown-track"><span class="breakdown-fill" style="width:${pct}%; --meter-ink:${color};"></span></span><span class="breakdown-amt mono-num">${fmt(e.amt)}</span>`;
       container.appendChild(row);
     });
   }
@@ -2596,7 +2629,7 @@
           <span class="budget-limit-input"><span style="font-size:11.5px;color:var(--ink-soft); font-weight:600;">Limit ${settings.currency}</span><input type="number" min="0" step="1" class="budget-input" data-cat="${escapeHtml(cat)}" value="${limit||''}" placeholder="None"></span>
         </div>
         ${ limit>0
-          ? `<div class="budget-bar-track"><div class="budget-bar-fill" style="width:${pct}%; background:${barColor};"></div></div><div class="budget-row-meta ${over?'over':''}">${over ? 'Over budget by '+fmt(spent-limit) : fmt(spent)+' of '+fmt(limit)+' spent · '+fmt(Math.max(0,limit-spent))+' left'}</div>`
+          ? `<div class="budget-bar-track"><div class="budget-bar-fill" style="width:${pct}%; --meter-ink:${barColor};"></div></div><div class="budget-row-meta ${over?'over':''}">${over ? 'Over budget by '+fmt(spent-limit) : fmt(spent)+' of '+fmt(limit)+' spent · '+fmt(Math.max(0,limit-spent))+' left'}</div>`
           : `<div class="budget-row-meta">${fmt(spent)} spent this month so far</div>` }
       `;
       container.appendChild(row);
@@ -2673,7 +2706,7 @@
             <button class="icon-btn-sm del-debt-btn" data-id="${d.id}" aria-label="Delete">${icon('trash',14)}</button>
           </div>
         </div>
-        <div class="debt-bar-track"><div class="debt-bar-fill" style="width:${pct}%; background:${barColor};"></div></div>
+        <div class="debt-bar-track"><div class="debt-bar-fill" style="width:${pct}%; --meter-ink:${barColor};"></div></div>
         <div class="debt-row-meta">${paidStr} ${paidLabel} of ${fmt(d.total)} ${isPaidOff ? '· <span class="paidoff-tag">'+paidOffLabel+'</span>' : '· '+remainingStr+' remaining'}</div>
         ${installmentLine}
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -2861,7 +2894,7 @@
             <button class="icon-btn-sm del-goal-btn" data-id="${g.id}" aria-label="Delete savings goal">${icon('trash',14)}</button>
           </div>
         </div>
-        <div class="goal-bar-track"><div class="goal-bar-fill" style="width:${pct}%; background:${goalBarColor};"></div></div>
+        <div class="goal-bar-track"><div class="goal-bar-fill" style="width:${pct}%; --meter-ink:${goalBarColor};"></div></div>
         <div class="goal-row-meta">${savedStr} saved of ${fmt(g.target)} ${isComplete ? '· <span class="goal-reached-tag">Goal Reached ✓</span>' : '· '+remainingGoalStr+' to go ('+Math.round(pct)+'%)'}</div>
         ${ isComplete ? '' : `
         <button class="btn-pill btn-outline contribute-goal-btn" data-id="${g.id}">+ Add Contribution</button>

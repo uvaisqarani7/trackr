@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v85 visual refinements under review
+
+Based on production v84 at `cd9396d`. Light cards use subtle elevation, and the Savings Goals hover treatment keeps the card distinct in Light and the patterned track visible in Dark. Insights uses Ember chart labels and tooltips, with keyboard drill-down on the spending ring and a full ring for single-category spending. Reports, budgets, debts, EMIs and receivables share patterned tracks and rounded fills with their existing financial color distinctions. The approved Home charts and gauge retain their presentation.
+
+Chromium checked Light and Dark at 1440 and 390 px. Fixture results covered ledger and chart totals, report proportions, debt and receivable progress, budget warning and overspending, zero and completed savings, and hover and touch behavior. Empty and single-category charts were also checked at 320 px. All 14 Node tests passed, including 38 money-math checks. An installed v84 browser session upgraded to v85, preserved a sample entry, and loaded the new styles offline. Physical-device approval is pending.
+
 ## Production release v84
 
 [PR #87](https://github.com/uvaisqarani7/trackr/pull/87) carries v84 to [production](https://trackr-fgj.pages.dev/). The verified application revision is `dd829c4`, based on v83 at `ebae796`. Dark-theme credit and debit stamps now use an opaque white background. The Add Entry date limit refreshes at local midnight, on resume, when opening the form or calendar, and before validation. Historical selections and draft values stay intact.

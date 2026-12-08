@@ -33,6 +33,8 @@
   --shadow-sm: 0 1px 3px #19191a08;
   --shadow-glass: var(--shadow);
   --shadow-fab: 0 4px 15px #18181c21;
+  --card-elevation: 0 1px 3px #19191a08, 0 5px 15px #19191a06;
+  --card-hover-elevation: 0 2px 5px #19191a0d, 0 7px 19px #19191a0a;
   --hatch: repeating-linear-gradient(-48deg, transparent 0 4px, #55555d42 4px 5px, transparent 5px 8px);
 }
 html[data-theme=dark] {
@@ -68,6 +70,10 @@ body main { min-width: 0; min-height: 0; }
 .views { scrollbar-color: var(--line) transparent; }
 body .card, body .card-glass {
   background: var(--card); border: 0; border-radius: 27px; box-shadow: var(--shadow); backdrop-filter: none;
+}
+html:not([data-theme=dark]) .views :is(.card,.card-glass):not(:is(.card,.card-glass) :is(.card,.card-glass)),
+html:not([data-theme=dark]) :is(#goals-list > .goal-card, #reminders-list > .reminder-card) {
+  box-shadow: var(--card-elevation);
 }
 body .card-label, .more-sub h2, .route-heading { color: var(--ink); }
 body .card-label { font-weight: 550; text-transform: none; font-size: 16px; letter-spacing: -.025em; }
@@ -341,8 +347,24 @@ body .type-btn.active { background: var(--binder); color: var(--on-binder); }
 body[data-theme=dark] .stamp-overlay .stamp { background: #fff; }
 #goalsov-card .debt-overview-stat { background: var(--surface-muted); border-radius: 16px; text-align: left; padding: 14px; }
 #goalsov-card .debt-overview-amt { letter-spacing: -.04em; font-size: clamp(19px,2.2vw,34px); font-weight: 520; }
-#goalsov-card .debt-overview-track, body .goal-bar-track { background: var(--hatch),var(--surface-muted); border-radius: 99px; }
-#goalsov-card #goalsov-overall-fill, body .goal-card .goal-bar-fill { background: linear-gradient(90deg,var(--peach),var(--accent)) !important; }
+:is(.budget-bar-track,.debt-bar-track,.debt-overview-track,.goal-bar-track,.breakdown-track) {
+  background: var(--hatch), var(--track-surface, var(--surface-muted));
+}
+:is(.budget-bar-fill,.debt-bar-fill,.debt-overview-fill,.goal-bar-fill,.breakdown-fill) {
+  background-color: var(--meter-ink, var(--credit));
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--meter-ink, var(--credit)) 82%, var(--card)), var(--meter-ink, var(--credit)));
+}
+.breakdown-fill { display: block; }
+@media (max-width: 480px) {
+  .breakdown-name { width: 38%; white-space: normal; overflow-wrap: anywhere; }
+  .breakdown-amt { width: auto; max-width: 38%; overflow-wrap: anywhere; }
+}
+#goalsov-overall-fill, .goal-card:not(.complete) .goal-bar-fill { background: linear-gradient(90deg, var(--peach), var(--accent)); }
+.ring-svg-holder svg { display: block; max-width: 100%; height: auto; }
+.ring-slice-label { cursor: pointer; }
+.ring-slice-label rect { fill: var(--card); }
+.ring-slice-label text { fill: var(--ink); font: 650 11px Outfit, sans-serif; }
+.ring-slice-label:focus-visible rect { stroke: var(--focus); stroke-width: 2px; }
 #goals-list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(min(300px,100%),1fr)); }
 body .goal-card { padding: 21px; margin: 0; border: 0; border-radius: 24px; background: var(--card); box-shadow: var(--shadow); }
 .goal-card .goal-card-top { gap: 12px; }
@@ -451,7 +473,15 @@ body #auth-overlay {
 }
 @media (hover: hover) and (pointer: fine) {
   body .spine button:not(.active):hover { color: #fff; background: #ffffff10; }
-  .mix-row:hover, .upcoming-row:hover, .goal-card.clickable-row:hover { background: var(--surface-muted); }
+  .mix-row:hover, .upcoming-row:hover { background: var(--surface-muted); }
+  html:not([data-theme=dark]) #goals-list > .goal-card.clickable-row:hover {
+    background: var(--card);
+    box-shadow: var(--card-hover-elevation);
+  }
+  html[data-theme=dark] .goal-card.clickable-row:hover {
+    background: var(--surface-muted);
+    --track-surface: #3b3b41;
+  }
   .panel-link:hover, body .topbar .icon-circle:hover { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .overview-grid :is(.btn-pill,.panel-link):hover { transform: translateY(-1px); }
 }
@@ -474,6 +504,7 @@ body #auth-overlay {
   .spine button:active .rail-icon { scale: .9; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .goal-card.clickable-row { transition: background-color .12s ease, box-shadow .18s ease; }
   .spine[data-glide] .rail-indicator { transition: transform .29s cubic-bezier(.22,.78,.2,1); }
   .spine .rail-tip { transition: opacity .12s ease-out, transform .15s ease-out; }
   .spine :is(.tab-label,.rail-wordmark) { transition: opacity .15s ease; }
@@ -491,5 +522,6 @@ body #auth-overlay {
   body .spine { transition: width .25s cubic-bezier(.22,.78,.2,1); }
 }
 @media (prefers-reduced-motion: reduce) {
+  :is(.goal-card.clickable-row,.budget-bar-fill,.debt-bar-fill,.debt-overview-fill,.goal-bar-fill) { transition: none; }
   .overview-grid *, .spine *, .search-overlay, .search-overlay-inner { animation: none !important; transition: none !important; }
 }
