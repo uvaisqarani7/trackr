@@ -179,15 +179,34 @@ body .spine button:focus-visible { outline: 2px solid #ffd0bd; outline-offset: 2
   body .spine { margin-block: 6px; padding-block: 4px; --rail-gap: 2px; --rail-item: clamp(26px, calc((100dvh - 78px) / 14), 36px); }
   .rail-brand .trackr-monogram { font-size: 28px; }
 }
-.overview-grid { display: grid; gap: 15px; grid-template-columns: repeat(12,minmax(0,1fr)); align-items: stretch; }
+.overview-grid { display: grid; gap: 15px; grid-template-columns: repeat(12,minmax(0,1fr)); align-items: stretch; reading-flow: grid-rows; }
 .overview-grid > .card { min-width: 0; padding: clamp(18px,1.75vw,30px); margin: 0; }
 .overview-balance { grid-area: 1 / 1 / 2 / 9; position: relative; }
-.overview-upcoming { grid-area: 1 / 9 / 3 / 13; display: flex; flex-direction: column; }
+.overview-upcoming { grid-area: 3 / 7 / 4 / 13; display: flex; flex-direction: column; }
 .overview-cash { grid-area: 2 / 1 / 3 / 6; }
 .overview-goal { grid-area: 2 / 6 / 3 / 9; }
 .overview-spend { grid-area: 3 / 1 / 4 / 7; }
-.overview-activity { grid-area: 3 / 7 / 4 / 13; }
+.overview-activity { grid-area: 1 / 9 / 3 / 13; }
 .overview-trend { grid-area: 4 / 1 / 5 / 13; }
+.overview-grid .overview-balance {
+  --balance-muted: #624139;
+  --balance-inset: #fff8f3eb;
+  --balance-stat-surface: #9c3d2d12;
+  --balance-stat-edge: #873b3024;
+  --balance-divider: #883f332e;
+  --balance-usage-fill: linear-gradient(90deg, var(--goal), #bf4940);
+  background: radial-gradient(ellipse at 0 0, #ffb19e80, transparent 63%), linear-gradient(124deg, #ffddd0, #fff2eb 88%);
+}
+html[data-theme=dark] .overview-grid .overview-balance {
+  --balance-muted: #edc6be;
+  --balance-inset: #271c20df;
+  --balance-stat-surface: #ffded31a;
+  --balance-stat-edge: #ffc8b52b;
+  --balance-stat-label: #ffded5;
+  --balance-divider: #ffbeab40;
+  --balance-usage-fill: linear-gradient(90deg, var(--peach), var(--accent));
+  background: radial-gradient(ellipse at 0 0, #753c35, transparent 70%), linear-gradient(124deg, #4e2a2c, #281d23 90%);
+}
 .panel-heading, .balance-heading { display: flex; align-items: center; justify-content: space-between; gap: 9px; min-height: 36px; }
 .panel-heading h3, .balance-heading h2 { margin: 0; color: inherit; font-size: clamp(20px,1.7vw,29px); font-weight: 500; letter-spacing: -.045em; line-height: 1.17; }
 .panel-link { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: none; color: var(--ink); background: var(--surface-muted); }
@@ -198,7 +217,7 @@ body .spine button:focus-visible { outline: 2px solid #ffd0bd; outline-offset: 2
 .overview-balance .quick-actions { position: absolute; right: clamp(18px,1.75vw,30px); top: clamp(18px,1.75vw,30px); display: flex; gap: 6px; flex-wrap: wrap; margin: 0; }
 .overview-balance .quick-actions .btn-pill { flex: 0 0 auto; white-space: nowrap; }
 .overview-balance .quick-actions .btn-pill, .focus-action { min-height: 42px; padding: 9px 14px; border-radius: 999px; box-shadow: none; font-size: 13px; }
-#qa-money-in { background: var(--surface-muted); color: var(--ink); border: 1px solid var(--line); }
+#qa-money-in { background: var(--balance-inset); color: var(--ink); border: 1px solid var(--balance-divider); }
 #qa-money-out { background: var(--binder); color: var(--on-binder); border: 1px solid var(--binder); }
 .overview-balance .balance-value { display: inline-flex; align-items: center; max-width: 100%; gap: 10px; margin: 6px 0 0; }
 body .overview-balance .balance-amount {
@@ -206,19 +225,20 @@ body .overview-balance .balance-amount {
   letter-spacing: -.065em; line-height: 1.12; overflow-wrap: anywhere; white-space: normal;
 }
 body .overview-balance .balance-amount.negative { color: var(--debit); }
-#balance-reveal-btn { color: var(--ink); border: 0; background: var(--surface-muted); border-radius: 50%; min-width: 38px; min-height: 38px; }
+#balance-reveal-btn { color: var(--ink); border: 0; background: var(--balance-inset); border-radius: 50%; min-width: 38px; min-height: 38px; }
 .month-usage { margin-top: 23px; }
-.usage-description { display: flex; justify-content: space-between; gap: 8px; font-weight: 440; color: var(--ink-soft); font-size: 12px; margin-bottom: 8px; }
+.overview-balance :is(.panel-meta,.usage-description,.networth-row) { color: var(--balance-muted); }
+.usage-description { display: flex; justify-content: space-between; gap: 8px; font-weight: 440; font-size: 12px; margin-bottom: 8px; }
 .usage-description strong { color: var(--ink); font-weight: 550; }
-.usage-track { background: var(--hatch),var(--surface-muted); border-radius: 100px; height: 11px; overflow: hidden; }
-.usage-track i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg,var(--peach),var(--accent)); transition: width .38s ease-out; }
+.usage-track { background: var(--hatch),var(--balance-inset); border-radius: 100px; height: 11px; overflow: hidden; }
+.usage-track i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--balance-usage-fill); transition: width .38s ease-out; }
 .balance-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 15px; }
-.balance-stats > div { background: var(--surface-muted); border-radius: 17px; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px; }
+.balance-stats > div { background: var(--balance-stat-surface); box-shadow: inset 0 0 0 1px var(--balance-stat-edge); border-radius: 17px; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px; }
 .balance-stats .metric-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; background: var(--card); border-radius: 12px; color: var(--goal); }
 .balance-stats > div > div { min-width: 0; }
-.balance-stats > div > div > span { display: block; font-size: 11px; line-height: 1.2; color: var(--ink-soft); }
+.balance-stats > div > div > span { display: block; font-size: 11px; line-height: 1.2; color: var(--balance-stat-label, var(--balance-muted)); }
 .balance-stats strong { display: block; font-weight: 540; font-size: clamp(16px,1.5vw,25px); letter-spacing: -.045em; overflow-wrap: anywhere; }
-.networth-row { margin: 12px 0 0; padding-top: 10px; color: var(--ink-soft); font-size: 12px; }
+.networth-row { margin: 12px 0 0; padding-top: 10px; border-color: var(--balance-divider); font-size: 12px; }
 .agenda-reset, .overview-spend .ring-period-btn {
   color: var(--ink-soft); font: inherit; font-size: 11px; font-weight: 520; background: var(--surface-muted); border: 1px solid transparent; border-radius: 999px; padding: 6px 9px;
 }
@@ -260,11 +280,61 @@ body .overview-balance .balance-amount.negative { color: var(--debit); }
 .cash-day-label { font-size: 11px; line-height: 2; }
 .cash-day[aria-pressed=true] .cash-day-label { color: var(--ink); font-weight: 600; }
 .cash-caption { color: var(--ink-soft); font-size: 12px; margin: 9px 0 0; min-height: 1.4em; }
-.overview-grid .overview-goal {
-  position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; color: #2c1716;
+.overview-cash { position: relative; isolation: isolate; }
+#open-cash-flow-trend { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; }
+/* Stretch the shortcut over the card while keeping the day buttons above it. */
+#open-cash-flow-trend::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 27px; }
+.overview-cash .cash-day { position: relative; z-index: 2; }
+@media (hover: hover) and (pointer: fine) {
+  #open-cash-flow-trend:hover .panel-link { background: var(--coral-tint); }
+}
+.card.card-accent {
+  --accent-stripe: #ffe0d747;
+  position: relative; isolation: isolate; overflow: hidden;
   background: radial-gradient(ellipse at 10% -14%,#ffc1ad 0%,transparent 57%), linear-gradient(132deg,#ff9b89,#f17d73 62%,#e86a68);
 }
-.overview-goal::after { content: ''; position: absolute; inset: -20% -25% 38% 52%; z-index: -1; pointer-events: none; background: repeating-linear-gradient(-52deg,transparent 0 5px,#ffe0d747 5px 6px,transparent 6px 10px); mask-image: linear-gradient(130deg,transparent,#0009); }
+.card-accent::after { content: ''; position: absolute; inset: -20% -25% 38% 52%; z-index: -1; pointer-events: none; background: repeating-linear-gradient(-52deg,transparent 0 5px,var(--accent-stripe) 5px 6px,transparent 6px 10px); mask-image: linear-gradient(130deg,transparent,#0009); }
+.card.card-accent-soft {
+  --accent-stripe: #a242362c;
+  --accent-inset: #fff7f4;
+  --accent-line: #873d3740;
+  background: radial-gradient(ellipse at 10% -14%, #ffc6ac, transparent 63%), linear-gradient(132deg, #ffd0bc, #f5aa9e 76%, #ee958b);
+}
+html[data-theme=dark] .card.card-accent-soft {
+  --accent-stripe: #ffcab038;
+  --accent-inset: #241e22;
+  --accent-line: #ffb3a13d;
+  background: radial-gradient(ellipse at 10% -14%, #ac544468, transparent 64%), linear-gradient(132deg, #6a3736, #43272c 82%);
+}
+.card-accent-soft .link-btn {
+  padding: 7px 13px; border: 1px solid var(--accent-line); border-radius: 999px;
+  background: var(--accent-inset); color: var(--ink);
+}
+html:not([data-theme=dark]) #accounts-home-list { --debit: #691f1f; }
+html[data-theme=dark] #accounts-home-list { --debit: #ffc6b9; }
+#accounts-home-list .activity-row { border-color: var(--accent-line); }
+#budget-watch-list .budget-row { background: var(--accent-inset); }
+#budget-watch-list .budget-row:active { background: color-mix(in srgb, var(--accent-inset), var(--ink) 6%); }
+#cash-flow-trend-card {
+  --trend-text: #4c2827;
+  --trend-grid: #662b3142;
+  --trend-credit: #154f3b;
+  --trend-debit: #812d2c;
+  scroll-margin-top: 14px;
+}
+html[data-theme=dark] #cash-flow-trend-card {
+  --trend-text: #ffe0d7;
+  --trend-grid: #ffd5c842;
+  --trend-credit: #91dfb6;
+  --trend-debit: #ffb5a8;
+}
+#cash-flow-trend-card .panel-heading { flex-wrap: wrap; }
+#cash-flow-trend-title:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 3px; }
+#cash-flow-trend-card .ring-period-toggle { background: var(--accent-inset); flex: none; }
+.cash-flow-plot {
+  position: relative; min-width: 0; height: clamp(250px, min(34vw, 40dvh), 360px); margin-top: 10px;
+}
+.overview-grid .overview-goal { display: flex; flex-direction: column; color: #2c1716; }
 .overview-goal .panel-heading h3 { font-size: 18px; }
 .overview-goal .panel-link { color: #422523; background: #fff5; }
 .goal-focus-info h4 { margin: 11px 0 3px; font-size: clamp(18px,1.5vw,23px); font-weight: 530; letter-spacing: -.035em; overflow-wrap: anywhere; }
@@ -393,19 +463,25 @@ body #auth-overlay {
 #loading-overlay .trackr-monogram { font-size: 51px; }
 #loading-overlay .loading-text { color: #ded7d7; font-weight: 470; }
 #upcoming-cashflow-card { scroll-margin: 18px; }
+@media (min-width: 781px) {
+  #home-activity-list .activity-row { padding-block: 12px; }
+  .overview-upcoming .agenda-days { margin-block: 12px 8px; }
+  .overview-upcoming .upcoming-row { min-height: 52px; }
+}
 @media (max-width: 1179px) and (min-width: 781px) {
   .overview-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
   .overview-balance { grid-area:1/1/2/7; }
-  .overview-upcoming { grid-area:2/4/4/7; }
+  .overview-upcoming { grid-area:4/4/5/7; }
   .overview-cash { grid-area:2/1/3/4; }
   .overview-goal { grid-area:3/1/4/4; }
   .overview-spend { grid-area:4/1/5/4; }
-  .overview-activity { grid-area:4/4/5/7; }
+  .overview-activity { grid-area:2/4/4/7; }
   .overview-trend { grid-area:5/1/6/7; }
   .mix-body { grid-template-columns: 1fr; }
   .balance-stats strong { font-size: 20px; }
 }
 @media (max-width: 780px) {
+  .cash-flow-plot { height: clamp(220px, 55vw, 255px); }
   html, body { touch-action: pan-x pan-y pinch-zoom; }
   body { display: flex; flex-direction: column; }
   body .spine {
@@ -430,7 +506,7 @@ body #auth-overlay {
   .search-prompt, #global-search-btn kbd { display: none; }
   #overview-date { font-size: 11px; }
   body .view { padding-top: 0; }
-  .overview-grid { display: flex; flex-direction: column; gap: 11px; }
+  .overview-grid { display: flex; flex-direction: column; gap: 11px; reading-flow: flex-visual; }
   .overview-grid > .card { padding: 18px; min-height: 0; touch-action: pan-y pinch-zoom; border-radius: 23px; }
   .overview-balance { order: 0; }
   .overview-upcoming { order: 1; }

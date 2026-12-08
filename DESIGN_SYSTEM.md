@@ -1,11 +1,12 @@
 # Trackr design system
 
-This guide describes the v83 Ember design. Its visual reference is CodeXr UI Dashboard v29 (Ember CRM). Trackr uses its own finance data, layouts and local assets. [Design reference](https://codexrui.com/components/dashboard-v29)
+This guide describes Trackr’s Ember design. Its visual reference is CodeXr UI Dashboard v29 (Ember CRM). Trackr uses its own finance data, layouts and local assets. [Design reference](https://codexrui.com/components/dashboard-v29)
 
 | Area | Approved direction |
 | --- | --- |
 | Type and color | Self-hosted Outfit, neutral Light and Dark surfaces, coral/peach accents and readable semantic money colors. Preview theme migration maps older settings to the two current themes. |
-| Home | Lead with net balance and Add Credit / Add Debit. Include cash flow, upcoming payments, spending, recent activity and savings. Chart details support pointer, touch and keyboard. |
+| Home | Make Net Balance the primary accent with a soft coral gradient in Light, a deeper coral gradient in Dark and clearly defined metric insets. Keep the existing Savings Goal accent and its coral family for Wallets. Use neutral surfaces for the other cards. Give Recent activity the tall right column on desktop and place Coming up below it beside Spending mix. On mobile, keep Net Balance, Coming up and Recent activity first, followed by Savings goal, Spending mix, Cash flow, Balance trend and Wallets. Keep Add Credit / Add Debit prominent. The Cash flow card opens and focuses Cash Flow Trend, and its day buttons continue to select the Home chart details. |
+| Insights | Use the coral accent family for Budget Watch and Cash Flow Trend. Keep solid theme-aware budget rows for clear status colors. Draw the trend chart directly on the card with rounded bars, light guides, and a left-aligned legend. Keep the detailed ranges and tooltips, cap the desktop plot height, and leave room for labels at narrow widths. |
 | Surfaces and infographics | Give top-level Light cards a soft shadow. Keep Dark card elevation and nested surfaces as before. Reuse the Ember diagonal track and rounded fills on budgets, debts, receivables and breakdowns. Keep the semantic colors for credit, debit, warning, debt type and completed goals. On hover, retain the Light goal card surface and distinguish the unfilled track from the Dark hover surface. Apply hover styling only to devices with a fine pointer that supports hover. |
 | Desktop | A compact rail expands to show labels and remembers the choice. Keep icons centered and fully visible during hover tilt, proximity zoom and wheel zoom. The active indicator glides. More stays reachable when shortcuts scroll in short windows. Wallets opens from More. |
 | Mobile | Keep Home, Insights, Add, Reports and More in the bottom dock. Keep the calculator clear of it. Add/Edit Entry uses one visible page heading. |
