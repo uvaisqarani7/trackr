@@ -275,11 +275,39 @@ body .overview-balance .balance-amount.negative { color: var(--debit); }
 .cash-day-label { font-size: 11px; line-height: 2; }
 .cash-day[aria-pressed=true] .cash-day-label { color: var(--ink); font-weight: 600; }
 .cash-caption { color: var(--ink-soft); font-size: 12px; margin: 9px 0 0; min-height: 1.4em; }
-.overview-grid .overview-goal {
-  position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; color: #2c1716;
+.card.card-accent {
+  --accent-stripe: #ffe0d747;
+  position: relative; isolation: isolate; overflow: hidden;
   background: radial-gradient(ellipse at 10% -14%,#ffc1ad 0%,transparent 57%), linear-gradient(132deg,#ff9b89,#f17d73 62%,#e86a68);
 }
-.overview-goal::after { content: ''; position: absolute; inset: -20% -25% 38% 52%; z-index: -1; pointer-events: none; background: repeating-linear-gradient(-52deg,transparent 0 5px,#ffe0d747 5px 6px,transparent 6px 10px); mask-image: linear-gradient(130deg,transparent,#0009); }
+.card-accent::after { content: ''; position: absolute; inset: -20% -25% 38% 52%; z-index: -1; pointer-events: none; background: repeating-linear-gradient(-52deg,transparent 0 5px,var(--accent-stripe) 5px 6px,transparent 6px 10px); mask-image: linear-gradient(130deg,transparent,#0009); }
+.card.card-accent-soft {
+  --accent-stripe: #c8675326;
+  --accent-inset: #fff7f4;
+  --accent-line: #9c4c3830;
+  background: radial-gradient(ellipse at 10% -14%, #ffae986e, transparent 61%), linear-gradient(132deg, #ffede4, #ffdfd7);
+}
+html[data-theme=dark] .card.card-accent-soft {
+  --accent-stripe: #ffcab038;
+  --accent-inset: #241e22;
+  --accent-line: #ffb3a13d;
+  background: radial-gradient(ellipse at 10% -14%, #ad574961, transparent 64%), linear-gradient(132deg, #482b2d, #30242a);
+}
+.card-accent-soft .link-btn {
+  padding: 7px 13px; border: 1px solid var(--accent-line); border-radius: 999px;
+  background: var(--accent-inset); color: var(--ink);
+}
+html:not([data-theme=dark]) #accounts-home-list { --debit: #98352f; }
+html[data-theme=dark] #accounts-home-list { --debit: #ffb3a8; }
+#accounts-home-list .activity-row { border-color: var(--accent-line); }
+#budget-watch-list .budget-row { background: var(--accent-inset); }
+#budget-watch-list .budget-row:active { background: color-mix(in srgb, var(--accent-inset), var(--ink) 6%); }
+#cash-flow-trend-card .ring-period-toggle { background: var(--accent-inset); }
+.cash-flow-plot {
+  position: relative; min-width: 0; height: clamp(250px, min(34vw, 40dvh), 360px); padding: 12px 14px 7px;
+  border: 1px solid var(--accent-line); border-radius: 17px; background: var(--accent-inset);
+}
+.overview-grid .overview-goal { display: flex; flex-direction: column; color: #2c1716; }
 .overview-goal .panel-heading h3 { font-size: 18px; }
 .overview-goal .panel-link { color: #422523; background: #fff5; }
 .goal-focus-info h4 { margin: 11px 0 3px; font-size: clamp(18px,1.5vw,23px); font-weight: 530; letter-spacing: -.035em; overflow-wrap: anywhere; }
@@ -426,6 +454,7 @@ body #auth-overlay {
   .balance-stats strong { font-size: 20px; }
 }
 @media (max-width: 780px) {
+  .cash-flow-plot { height: clamp(220px, 55vw, 255px); padding-inline: 8px; }
   html, body { touch-action: pan-x pan-y pinch-zoom; }
   body { display: flex; flex-direction: column; }
   body .spine {

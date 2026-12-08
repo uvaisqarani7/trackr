@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v87 Wallets and Insights preview
+
+The follow-up to v86 stays on `design/home-balance-hierarchy`. Wallets, Budget Watch and Cash Flow Trend use a softer version of the Savings Goal coral gradient and diagonal detail. Net Balance still leads Home. Budget rows and the Cash Flow Trend plot use solid insets to keep status colors, labels and series legible. The desktop chart is shorter, and mobile card order, financial calculations and controls are preserved. Physical-device approval is pending. [PR #89](https://github.com/uvaisqarani7/trackr/pull/89)
+
+Chromium guest fixtures covered Light and Dark at 1920, 1440, 1024, 781, 390 and 320 px. Checks covered card order, contrast and overflow, wallet balances, management links, budget status and drill-down, empty charts, and matching trend data for both ranges with pointer and touch tooltips. All 14 Node tests passed, including 38 money-math checks. An installed v86 browser session upgraded to v87, preserved a sample entry and reopened offline.
+
 ## v86 Home dashboard preview
 
 Net Balance leads with a soft coral gradient in Light and a deeper coral gradient in Dark. Savings Goal keeps its existing accent. Recent activity takes the tall desktop column, and Coming up moves below it beside Spending mix. The mobile card order and all Home data bindings are preserved. Physical-device approval is pending.

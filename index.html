@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="trackr-build" content="v86">
+<meta name="trackr-build" content="v87">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Trackr — Track. Manage. Grow.</title>
 <link rel="manifest" href="manifest.json">
@@ -30,9 +30,9 @@
 <meta name="apple-mobile-web-app-title" content="Trackr">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preload" href="fonts/outfit-variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=v86">
-<link rel="stylesheet" href="css/ember.css?v=v86">
-<link rel="stylesheet" href="css/form-pickers.css?v=v86">
+<link rel="stylesheet" href="css/styles.css?v=v87">
+<link rel="stylesheet" href="css/ember.css?v=v87">
+<link rel="stylesheet" href="css/form-pickers.css?v=v87">
 </head>
 <body>
 
@@ -135,7 +135,7 @@
           <p class="cash-caption" id="cash-caption" aria-live="polite">Money in and money out</p>
         </article>
 
-        <article class="card overview-goal">
+        <article class="card card-accent overview-goal">
           <div class="panel-heading"><h3>Savings goal</h3><button class="panel-link" data-tab="more" data-sub="goals" aria-label="View all savings goals"><span data-icon="arrowUp" data-icon-size="16"></span></button></div>
           <div class="goal-focus-info"><h4 id="focus-name"></h4><p id="focus-amounts"></p></div>
           <div class="goal-meter" role="img" aria-label="Goal progress">
@@ -175,7 +175,7 @@
         </article>
       </div>
 
-      <div class="card" id="accounts-home-card" style="display:none; margin-top:16px;">
+      <div class="card card-accent card-accent-soft" id="accounts-home-card" style="display:none; margin-top:16px;">
         <div class="card-header-row"><span class="card-label">Wallets</span><button class="link-btn" data-tab="more" data-sub="accounts">Manage</button></div>
         <div id="accounts-home-list"></div>
       </div>
@@ -275,7 +275,7 @@
         </div>
       </div>
 
-      <div class="card" id="budget-watch-card" style="display:none; margin-bottom:16px;">
+      <div class="card card-accent card-accent-soft" id="budget-watch-card" style="display:none; margin-bottom:16px;">
         <div class="card-header-row"><span class="card-label">Budget Watch — this month</span><button class="link-btn" data-tab="more" data-sub="budgets">Manage</button></div>
         <div id="budget-watch-list"></div>
       </div>
@@ -305,7 +305,7 @@
         <div id="reminders-upcoming-list"></div>
       </div>
 
-      <div class="card">
+      <div class="card card-accent card-accent-soft" id="cash-flow-trend-card">
         <div class="card-header-row">
           <span class="card-label">Cash Flow Trend</span>
           <div class="ring-period-toggle">
@@ -313,7 +313,7 @@
             <button class="mini-toggle-btn ring-period-btn" data-trendrange="6m">6 Months</button>
           </div>
         </div>
-        <canvas id="chart-week-trend"></canvas>
+        <div class="cash-flow-plot"><canvas id="chart-week-trend"></canvas></div>
       </div>
 
       <div class="card" id="upcoming-cashflow-card" style="display:none; margin-top:16px;">
@@ -1309,12 +1309,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="js/money-math.js?v=v86"></script>
-<script src="js/storage.js?v=v86"></script>
-<script src="js/ledger-sync.js?v=v86"></script>
-<script src="js/supabase.js?v=v86"></script>
-<script src="js/overview.js?v=v86"></script>
-<script src="js/form-pickers.js?v=v86"></script>
-<script src="js/app.js?v=v86"></script>
+<script src="js/money-math.js?v=v87"></script>
+<script src="js/storage.js?v=v87"></script>
+<script src="js/ledger-sync.js?v=v87"></script>
+<script src="js/supabase.js?v=v87"></script>
+<script src="js/overview.js?v=v87"></script>
+<script src="js/form-pickers.js?v=v87"></script>
+<script src="js/app.js?v=v87"></script>
 </body>
 </html>

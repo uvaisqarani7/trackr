@@ -1934,6 +1934,7 @@
         ]},
         options:{
           responsive:true,
+          maintainAspectRatio:false,
           animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? false : {duration:350},
           elements:{bar:{borderRadius:7}},
           datasets:{bar:{maxBarThickness:24}},
