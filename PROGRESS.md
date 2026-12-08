@@ -1,8 +1,14 @@
 # Trackr progress
 
-## Production release v83
+## Production release v84
 
-[PR #84](https://github.com/uvaisqarani7/trackr/pull/84) brings the Ember redesign, owner-scoped reminder sync, and themed dropdowns and calendars to [production](https://trackr-fgj.pages.dev/). The verified application revision is `778702c` on `design/ember-dashboard`. The release documentation does not change the tested application files.
+[PR #87](https://github.com/uvaisqarani7/trackr/pull/87) carries v84 to [production](https://trackr-fgj.pages.dev/). The verified application revision is `dd829c4`, based on v83 at `ebae796`. Dark-theme credit and debit stamps now use an opaque white background. The Add Entry date limit refreshes at local midnight, on resume, when opening the form or calendar, and before validation. Historical selections and draft values stay intact.
+
+Chromium reproduced the v83 midnight rejection and verified today, yesterday and tomorrow at 1440 px and 390 px in Light and Dark, with clocks set to IST and America/Los_Angeles. All 14 Node tests passed, including 38 money-math checks. The v83-to-v84 service-worker upgrade preserved a local sample entry and accepted the new local date after reopening offline. The owner verified the preview on mobile and desktop and approved production release.
+
+## Previous production release v83
+
+[PR #84](https://github.com/uvaisqarani7/trackr/pull/84) brought the Ember redesign, owner-scoped reminder sync, and themed dropdowns and calendars to [production](https://trackr-fgj.pages.dev/). The verified application revision is `778702c` on `design/ember-dashboard`. The release documentation does not change the tested application files.
 
 The owner reported all 15 desktop and mobile checks passed and approved production release. Release verification included 14 Node tests with 38 embedded money checks, linked partial EMI payments, ledger totals, dated contributions, and a Chromium v75 → v83 → v75 rehearsal with backup restore and offline reopening. A separate read-only inspection confirmed the live reminder schema, revision trigger and owner-scoped permissions match `database/reminder-sync.sql`. This release applies no SQL changes.
 
