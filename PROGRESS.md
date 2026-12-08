@@ -1,14 +1,14 @@
 # Trackr progress
 
-## v85 visual refinements under review
+## Production release v85
 
-Based on production v84 at `cd9396d`. Light cards use subtle elevation, and the Savings Goals hover treatment keeps the card distinct in Light and the patterned track visible in Dark. Insights uses Ember chart labels and tooltips, with keyboard drill-down on the spending ring and a full ring for single-category spending. Reports, budgets, debts, EMIs and receivables share patterned tracks and rounded fills with their existing financial color distinctions. The approved Home charts and gauge retain their presentation.
+[PR #88](https://github.com/uvaisqarani7/trackr/pull/88) carries v85 to [production](https://trackr-fgj.pages.dev/). The verified application revision is `edfda52`, based on v84 at `cd9396d`. Light cards use subtle elevation, and the Savings Goals hover treatment keeps the card distinct in Light and the patterned track visible in Dark. Insights uses Ember chart labels and tooltips, with keyboard drill-down on the spending ring and a full ring for single-category spending. Reports, budgets, debts, EMIs and receivables share patterned tracks and rounded fills with their existing financial color distinctions. The approved Home charts and gauge retain their presentation.
 
-Chromium checked Light and Dark at 1440 and 390 px. Fixture results covered ledger and chart totals, report proportions, debt and receivable progress, budget warning and overspending, zero and completed savings, and hover and touch behavior. Empty and single-category charts were also checked at 320 px. All 14 Node tests passed, including 38 money-math checks. An installed v84 browser session upgraded to v85, preserved a sample entry, and loaded the new styles offline. Physical-device approval is pending.
+Chromium checked Light and Dark at 1440 and 390 px. Fixture results covered ledger and chart totals, report proportions, debt and receivable progress, budget warning and overspending, zero and completed savings, and hover and touch behavior. Empty and single-category charts were also checked at 320 px. All 14 Node tests passed, including 38 money-math checks. An installed v84 browser session upgraded to v85, preserved a sample entry, and loaded the new styles offline. The owner verified mobile and desktop in both themes and approved production release.
 
-## Production release v84
+## Previous production release v84
 
-[PR #87](https://github.com/uvaisqarani7/trackr/pull/87) carries v84 to [production](https://trackr-fgj.pages.dev/). The verified application revision is `dd829c4`, based on v83 at `ebae796`. Dark-theme credit and debit stamps now use an opaque white background. The Add Entry date limit refreshes at local midnight, on resume, when opening the form or calendar, and before validation. Historical selections and draft values stay intact.
+[PR #87](https://github.com/uvaisqarani7/trackr/pull/87) carried v84 to [production](https://trackr-fgj.pages.dev/). The verified application revision is `dd829c4`, based on v83 at `ebae796`. Dark-theme credit and debit stamps now use an opaque white background. The Add Entry date limit refreshes at local midnight, on resume, when opening the form or calendar, and before validation. Historical selections and draft values stay intact.
 
 Chromium reproduced the v83 midnight rejection and verified today, yesterday and tomorrow at 1440 px and 390 px in Light and Dark, with clocks set to IST and America/Los_Angeles. All 14 Node tests passed, including 38 money-math checks. The v83-to-v84 service-worker upgrade preserved a local sample entry and accepted the new local date after reopening offline. The owner verified the preview on mobile and desktop and approved production release.
 
