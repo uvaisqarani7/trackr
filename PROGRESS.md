@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v86 Home dashboard preview
+
+Net Balance leads with a soft coral gradient in Light and a deeper coral gradient in Dark. Savings Goal keeps its existing accent. Recent activity takes the tall desktop column, and Coming up moves below it beside Spending mix. The mobile card order and all Home data bindings are preserved. Physical-device approval is pending.
+
+Chromium guest fixtures covered both themes at 1440, 1024 and 390 px, the Dark compact desktop layout at 781 px, and empty and large negative balances at 320 px. Checks covered card order, contrast, overflow, ledger totals, balance privacy, keyboard and touch interactions, chart filters, activity details, agenda filters, and entry and savings shortcuts. All 14 Node tests passed, including 38 money-math checks. An installed v85 browser session upgraded to v86, kept a sample entry, loaded the new dashboard offline and saved another sample entry after local midnight.
+
 ## Production release v85
 
 [PR #88](https://github.com/uvaisqarani7/trackr/pull/88) carries v85 to [production](https://trackr-fgj.pages.dev/). The verified application revision is `edfda52`, based on v84 at `cd9396d`. Light cards use subtle elevation, and the Savings Goals hover treatment keeps the card distinct in Light and the patterned track visible in Dark. Insights uses Ember chart labels and tooltips, with keyboard drill-down on the spending ring and a full ring for single-category spending. Reports, budgets, debts, EMIs and receivables share patterned tracks and rounded fills with their existing financial color distinctions. The approved Home charts and gauge retain their presentation.
