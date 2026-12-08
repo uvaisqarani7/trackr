@@ -183,6 +183,8 @@ body .spine button:focus-visible { outline: 2px solid #ffd0bd; outline-offset: 2
     color: var(--on-binder);
     box-shadow: inset 0 1px 1px #fffc, 0 6px 18px #0003;
   }
+  html[data-theme=dark] .rail-brand .trackr-monogram { color: #d33b31; }
+  html[data-theme=dark] .rail-brand .trackr-monogram span { color: #bd352d; }
   html[data-theme=dark] body .spine :is(.tab-btn,.rail-tools button) { color: #48464e; }
   html[data-theme=dark] body .spine .tab-btn.active { color: #fff; }
   html[data-theme=dark] .spine .rail-divider { background: #29283226; }
@@ -505,10 +507,22 @@ body #auth-overlay {
   body { display: flex; flex-direction: column; }
   body .spine {
     --rail-item: 48px; --rail-pad: 5px; --dock-gap: 3px;
-    order: 1; align-self: center; width: min(370px,calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-    padding: 0; margin: 4px 0 max(8px,env(safe-area-inset-bottom)); border-radius: 30px;
-    box-shadow: 0 4px 16px #19191c20, inset 0 1px 0 #ffffff0d;
+    --dock-safe-left: env(safe-area-inset-left, 0px);
+    --dock-safe-right: env(safe-area-inset-right, 0px);
+    /* The dock stays in the flex layout so .views can scroll independently above it. */
+    order: 1; align-self: center; width: min(370px, calc(100% - 32px - var(--dock-safe-left) - var(--dock-safe-right)));
+    padding: 0; margin: 8px var(--dock-safe-right) calc(16px + env(safe-area-inset-bottom, 0px)) var(--dock-safe-left);
+    border-radius: 30px;
+    box-shadow: 0 7px 22px #19191c2b, inset 0 1px 0 #ffffff14;
   }
+  html[data-theme=dark] body .spine {
+    --rail-glow: inset 0 1px 1px #fff, 0 3px 12px #0005;
+    background: linear-gradient(155deg, #343437, #262629 58%, #202024);
+    border-color: #ffffff29;
+    box-shadow: 0 7px 22px #0007, inset 0 1px 0 #ffffff14;
+  }
+  html[data-theme=dark] body .spine .tab-btn.active { color: var(--on-binder); }
+  body #calc-fab { right: calc(16px + env(safe-area-inset-right, 0px)); }
   .spine :is(.rail-brand,.rail-tools,.rail-divider,.rail-tip,.rail-desktop-word), body .spine .tab-btn[data-sub] { display: none; }
   .rail-scroll { display: contents; }
   .rail-routes { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: var(--dock-gap); padding: 4px var(--rail-pad); }

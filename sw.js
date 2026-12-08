@@ -1,4 +1,4 @@
-const SW_VERSION = 'v89';
+const SW_VERSION = 'v90';
 const CACHE_NAME = 'trackr-' + SW_VERSION;
 const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
 // Bump the shell version alongside the versioned local asset URLs in index.html.
@@ -6,7 +6,7 @@ const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/
 // tests/app-shell.test.cjs checks these digests against the repository files.
 const CORE_ASSETS = {
   'css/styles.css': 'sha256-AoT7Id5lg59j+PhX/ccAlXyTqZhPxT5DYeN/Dy/M5BQ=',
-  'css/ember.css': 'sha256-mhlGguskwUSxGSHucpc9+16lpX++SLMh24Y2/CSDe5w=',
+  'css/ember.css': 'sha256-rAs699RHPAQXlFMEn7AvV5mOk0oMhnsVVPAFB8D+bJQ=',
   'css/form-pickers.css': 'sha256-ovxcDoBOHzoVpfqiICcURgwb37Mnu2oiaENn+6AieGU=',
   'js/money-math.js': 'sha256-erkeZWkFsIU0y/5XUOo63eg4/4PjpOVn1l2PTrivoIY=',
   'js/storage.js': 'sha256-+xoNLCHAGTpF0rroNmVPZVXhqLVZ8bNMiQjSVDoNQSs=',

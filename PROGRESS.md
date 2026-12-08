@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v90 navigation polish preview
+
+The Dark desktop rail uses a more saturated coral monogram for stronger contrast. The mobile dock floats above the bottom edge with visible background spacing and centers within the horizontal safe area. Light keeps the coral selection on charcoal, and Dark uses a pale selection on graphite. The existing dock layout keeps the calculator and scrollable content above the dock. Physical-device approval is pending. [PR #90](https://github.com/uvaisqarani7/trackr/pull/90)
+
+Chromium checked the desktop sidebar expanded and collapsed at 1440 px and the dock at 320, 390, 430 and 760 px in both themes. Tests covered emulated safe-area insets, viewport resizing, stable scrolling, calculator clearance and use, and all five routes. The Light desktop sidebar matched v89 pixel for pixel. All 14 Node tests passed, including 38 money-math checks. An installed v89 browser upgraded to v90, preserved a sample entry and reopened offline.
+
 ## v89 theme-adaptive sidebar preview
 
 The desktop sidebar in Dark theme now uses a white-to-soft-grey gradient, a charcoal selection pill with white labels and icons, and grey hover surfaces. Focus rings, tooltips, dividers and shadows match the lighter surface. The coral monogram, rail geometry and navigation behavior are preserved. The preview uses `design/home-balance-hierarchy`, based on the v88 production merge `c76dd11`. Physical-device approval is pending.
