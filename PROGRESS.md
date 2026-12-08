@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v89 theme-adaptive sidebar preview
+
+The desktop sidebar in Dark theme now uses a white-to-soft-grey gradient, a charcoal selection pill with white labels and icons, and grey hover surfaces. Focus rings, tooltips, dividers and shadows match the lighter surface. The coral monogram, rail geometry and navigation behavior are preserved. The preview uses `design/home-balance-hierarchy`, based on the v88 production merge `c76dd11`. Physical-device approval is pending.
+
+Chromium verified both themes in expanded and collapsed modes, including hover, keyboard focus, tooltips, selection, theme switching, browser Back, short-window scrolling and saved sidebar width. Light desktop sidebar captures at 1440 px and mobile dock captures at 390 and 780 px in both themes matched v88 pixel for pixel. All 14 Node tests passed, including 38 money-math checks. An installed v88 browser upgraded to v89, preserved a sample entry and reopened offline.
+
 ## Production release v88
 
 [PR #89](https://github.com/uvaisqarani7/trackr/pull/89) carries the approved v88 application revision `a57074f` to production. Net Balance has more defined metric tiles, Wallets and the two Insights cards use deeper coral accents, and Recent activity takes the tall desktop column. Home Cash flow opens and focuses the detailed trend while keeping its day controls. Both trend ranges, chart interactions, financial calculations and mobile card order are preserved. [Trackr production](https://trackr-fgj.pages.dev/)

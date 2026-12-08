@@ -174,6 +174,25 @@ body .spine button:focus-visible { outline: 2px solid #ffd0bd; outline-offset: 2
   body { background: var(--frame); }
   body main { background: var(--bg); border-radius: 28px; margin: 12px 12px 12px 8px; }
   .views { padding: 5px clamp(15px,2vw,32px) 84px; --views-base-pb: 84px; }
+
+  html[data-theme=dark] body .spine {
+    --rail-fill: linear-gradient(155deg, #36353a, #222225);
+    --rail-glow: inset 0 1px 1px #ffffff20, 0 3px 9px #1b1b212e;
+    background: linear-gradient(155deg, #fdfcfd, var(--binder) 52%, #e6e5e9);
+    border-color: #ffffff66;
+    color: var(--on-binder);
+    box-shadow: inset 0 1px 1px #fffc, 0 6px 18px #0003;
+  }
+  html[data-theme=dark] body .spine :is(.tab-btn,.rail-tools button) { color: #48464e; }
+  html[data-theme=dark] body .spine .tab-btn.active { color: #fff; }
+  html[data-theme=dark] .spine .rail-divider { background: #29283226; }
+  html[data-theme=dark] body .spine button:focus-visible { outline-color: #5a5662; }
+  html[data-theme=dark] body .spine .tab-btn.active:focus-visible { outline-color: #d8d4de; }
+  html[data-theme=dark] .spine .rail-tip {
+    background: var(--binder);
+    color: var(--on-binder);
+    box-shadow: 0 4px 14px #0005;
+  }
 }
 @media (min-width: 781px) and (max-height: 600px) {
   body .spine { margin-block: 6px; padding-block: 4px; --rail-gap: 2px; --rail-item: clamp(26px, calc((100dvh - 78px) / 14), 36px); }
@@ -560,6 +579,9 @@ body #auth-overlay {
   }
   .panel-link:hover, body .topbar .icon-circle:hover { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .overview-grid :is(.btn-pill,.panel-link):hover { transform: translateY(-1px); }
+}
+@media (min-width: 781px) and (hover: hover) and (pointer: fine) {
+  html[data-theme=dark] body .spine button:not(.active):hover { color: #28262e; background: #29283214; }
 }
 @keyframes card-arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
 @keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
