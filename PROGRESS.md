@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v88 Cash flow and coral refinement preview
+
+On `design/home-balance-hierarchy`, Wallets, Budget Watch and Cash Flow Trend use richer coral accents, and Net Balance metrics have more defined inset surfaces. The Home Cash flow card opens and focuses the detailed trend in Insights while retaining its day controls. The detailed chart uses the card surface with a left-aligned legend, softer guides and rounded bars. Both trend ranges, chart interactions, financial calculations and mobile card order are preserved. Physical-device approval is pending. [PR #89](https://github.com/uvaisqarani7/trackr/pull/89)
+
+Chromium guest fixtures covered Light and Dark at 1440, 1024, 781, 390 and 320 px. Checks covered contrast, metric insets, shortcut focus and scrolling with keyboard, mouse, touch and reduced motion, browser Back, chart filters, legend toggles, tooltips, matching trend data, empty charts and overflow. All 14 Node tests passed, including 38 money-math checks. An installed v87 browser upgraded to v88, preserved a sample entry and reopened offline.
+
 ## v87 Wallets and Insights preview
 
 The follow-up to v86 stays on `design/home-balance-hierarchy`. Wallets, Budget Watch and Cash Flow Trend use a softer version of the Savings Goal coral gradient and diagonal detail. Net Balance still leads Home. Budget rows and the Cash Flow Trend plot use solid insets to keep status colors, labels and series legible. The desktop chart is shorter, and mobile card order, financial calculations and controls are preserved. Physical-device approval is pending. [PR #89](https://github.com/uvaisqarani7/trackr/pull/89)

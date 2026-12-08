@@ -1918,11 +1918,11 @@
     const canvas = document.getElementById('chart-week-trend');
     if(charts.weekTrend) charts.weekTrend.destroy();
     if(window.Chart){
-      const palette = getComputedStyle(document.body);
-      const gridColor = palette.getPropertyValue('--line').trim();
-      const tickColor = palette.getPropertyValue('--ink-soft').trim();
-      const creditColor = palette.getPropertyValue('--credit').trim();
-      const debitColor = palette.getPropertyValue('--debit').trim();
+      const palette = getComputedStyle(canvas);
+      const gridColor = palette.getPropertyValue('--trend-grid').trim();
+      const tickColor = palette.getPropertyValue('--trend-text').trim();
+      const creditColor = palette.getPropertyValue('--trend-credit').trim();
+      const debitColor = palette.getPropertyValue('--trend-debit').trim();
       const ink = palette.getPropertyValue('--ink').trim();
       const surface = palette.getPropertyValue('--card').trim();
       const font = {family:'Outfit', size:11};
@@ -1937,10 +1937,10 @@
           maintainAspectRatio:false,
           animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? false : {duration:350},
           elements:{bar:{borderRadius:7}},
-          datasets:{bar:{maxBarThickness:24}},
+          datasets:{bar:{maxBarThickness:18}},
           interaction:{mode:'index', intersect:false},
           plugins:{
-            legend:{position:'bottom', labels:{font, color:tickColor, usePointStyle:true, pointStyle:'circle', boxWidth:8, boxHeight:8}},
+            legend:{position:'top', align:'start', labels:{font, color:tickColor, usePointStyle:true, pointStyle:'circle', boxWidth:8, boxHeight:8}},
             tooltip:{
               backgroundColor:surface, borderColor:gridColor, borderWidth:1, titleColor:ink, bodyColor:ink,
               titleFont:{...font, weight:650}, bodyFont:font, padding:10, cornerRadius:10,
@@ -1948,8 +1948,8 @@
             }
           },
           scales:{
-            y:{beginAtZero:true, grid:{color:gridColor}, ticks:{color:tickColor,font}},
-            x:{grid:{display:false}, ticks:{color:tickColor,font}}
+            y:{beginAtZero:true, border:{display:false,dash:[3,5]}, grid:{color:gridColor,tickLength:0}, ticks:{color:tickColor,font,maxTicksLimit:5,padding:8}},
+            x:{grid:{display:false}, border:{color:gridColor}, ticks:{color:tickColor,font,maxRotation:0,autoSkipPadding:8}}
           }
         }
       });
@@ -6723,6 +6723,12 @@
       } else {
         switchTab('more', 'reminders');
       }
+    });
+    document.getElementById('open-cash-flow-trend').addEventListener('click', () => {
+      switchTab('insights');
+      document.getElementById('cash-flow-trend-title').focus({preventScroll: true});
+      const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+      document.getElementById('cash-flow-trend-card').scrollIntoView({behavior, block: 'start'});
     });
     document.getElementById('qa-money-in').addEventListener('click', ()=> goToAdd('income'));
     document.getElementById('qa-money-out').addEventListener('click', ()=> goToAdd('expense'));

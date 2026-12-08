@@ -191,6 +191,8 @@ body .spine button:focus-visible { outline: 2px solid #ffd0bd; outline-offset: 2
 .overview-grid .overview-balance {
   --balance-muted: #624139;
   --balance-inset: #fff8f3eb;
+  --balance-stat-surface: #9c3d2d12;
+  --balance-stat-edge: #873b3024;
   --balance-divider: #883f332e;
   --balance-usage-fill: linear-gradient(90deg, var(--goal), #bf4940);
   background: radial-gradient(ellipse at 0 0, #ffb19e80, transparent 63%), linear-gradient(124deg, #ffddd0, #fff2eb 88%);
@@ -198,6 +200,9 @@ body .spine button:focus-visible { outline: 2px solid #ffd0bd; outline-offset: 2
 html[data-theme=dark] .overview-grid .overview-balance {
   --balance-muted: #edc6be;
   --balance-inset: #271c20df;
+  --balance-stat-surface: #ffded31a;
+  --balance-stat-edge: #ffc8b52b;
+  --balance-stat-label: #ffded5;
   --balance-divider: #ffbeab40;
   --balance-usage-fill: linear-gradient(90deg, var(--peach), var(--accent));
   background: radial-gradient(ellipse at 0 0, #753c35, transparent 70%), linear-gradient(124deg, #4e2a2c, #281d23 90%);
@@ -228,10 +233,10 @@ body .overview-balance .balance-amount.negative { color: var(--debit); }
 .usage-track { background: var(--hatch),var(--balance-inset); border-radius: 100px; height: 11px; overflow: hidden; }
 .usage-track i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--balance-usage-fill); transition: width .38s ease-out; }
 .balance-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 15px; }
-.balance-stats > div { background: var(--balance-inset); border-radius: 17px; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px; }
+.balance-stats > div { background: var(--balance-stat-surface); box-shadow: inset 0 0 0 1px var(--balance-stat-edge); border-radius: 17px; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px; }
 .balance-stats .metric-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; background: var(--card); border-radius: 12px; color: var(--goal); }
 .balance-stats > div > div { min-width: 0; }
-.balance-stats > div > div > span { display: block; font-size: 11px; line-height: 1.2; color: var(--ink-soft); }
+.balance-stats > div > div > span { display: block; font-size: 11px; line-height: 1.2; color: var(--balance-stat-label, var(--balance-muted)); }
 .balance-stats strong { display: block; font-weight: 540; font-size: clamp(16px,1.5vw,25px); letter-spacing: -.045em; overflow-wrap: anywhere; }
 .networth-row { margin: 12px 0 0; padding-top: 10px; border-color: var(--balance-divider); font-size: 12px; }
 .agenda-reset, .overview-spend .ring-period-btn {
@@ -275,6 +280,14 @@ body .overview-balance .balance-amount.negative { color: var(--debit); }
 .cash-day-label { font-size: 11px; line-height: 2; }
 .cash-day[aria-pressed=true] .cash-day-label { color: var(--ink); font-weight: 600; }
 .cash-caption { color: var(--ink-soft); font-size: 12px; margin: 9px 0 0; min-height: 1.4em; }
+.overview-cash { position: relative; isolation: isolate; }
+#open-cash-flow-trend { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; }
+/* Stretch the shortcut over the card while keeping the day buttons above it. */
+#open-cash-flow-trend::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 27px; }
+.overview-cash .cash-day { position: relative; z-index: 2; }
+@media (hover: hover) and (pointer: fine) {
+  #open-cash-flow-trend:hover .panel-link { background: var(--coral-tint); }
+}
 .card.card-accent {
   --accent-stripe: #ffe0d747;
   position: relative; isolation: isolate; overflow: hidden;
@@ -282,30 +295,44 @@ body .overview-balance .balance-amount.negative { color: var(--debit); }
 }
 .card-accent::after { content: ''; position: absolute; inset: -20% -25% 38% 52%; z-index: -1; pointer-events: none; background: repeating-linear-gradient(-52deg,transparent 0 5px,var(--accent-stripe) 5px 6px,transparent 6px 10px); mask-image: linear-gradient(130deg,transparent,#0009); }
 .card.card-accent-soft {
-  --accent-stripe: #c8675326;
+  --accent-stripe: #a242362c;
   --accent-inset: #fff7f4;
-  --accent-line: #9c4c3830;
-  background: radial-gradient(ellipse at 10% -14%, #ffae986e, transparent 61%), linear-gradient(132deg, #ffede4, #ffdfd7);
+  --accent-line: #873d3740;
+  background: radial-gradient(ellipse at 10% -14%, #ffc6ac, transparent 63%), linear-gradient(132deg, #ffd0bc, #f5aa9e 76%, #ee958b);
 }
 html[data-theme=dark] .card.card-accent-soft {
   --accent-stripe: #ffcab038;
   --accent-inset: #241e22;
   --accent-line: #ffb3a13d;
-  background: radial-gradient(ellipse at 10% -14%, #ad574961, transparent 64%), linear-gradient(132deg, #482b2d, #30242a);
+  background: radial-gradient(ellipse at 10% -14%, #ac544468, transparent 64%), linear-gradient(132deg, #6a3736, #43272c 82%);
 }
 .card-accent-soft .link-btn {
   padding: 7px 13px; border: 1px solid var(--accent-line); border-radius: 999px;
   background: var(--accent-inset); color: var(--ink);
 }
-html:not([data-theme=dark]) #accounts-home-list { --debit: #98352f; }
-html[data-theme=dark] #accounts-home-list { --debit: #ffb3a8; }
+html:not([data-theme=dark]) #accounts-home-list { --debit: #691f1f; }
+html[data-theme=dark] #accounts-home-list { --debit: #ffc6b9; }
 #accounts-home-list .activity-row { border-color: var(--accent-line); }
 #budget-watch-list .budget-row { background: var(--accent-inset); }
 #budget-watch-list .budget-row:active { background: color-mix(in srgb, var(--accent-inset), var(--ink) 6%); }
-#cash-flow-trend-card .ring-period-toggle { background: var(--accent-inset); }
+#cash-flow-trend-card {
+  --trend-text: #4c2827;
+  --trend-grid: #662b3142;
+  --trend-credit: #154f3b;
+  --trend-debit: #812d2c;
+  scroll-margin-top: 14px;
+}
+html[data-theme=dark] #cash-flow-trend-card {
+  --trend-text: #ffe0d7;
+  --trend-grid: #ffd5c842;
+  --trend-credit: #91dfb6;
+  --trend-debit: #ffb5a8;
+}
+#cash-flow-trend-card .panel-heading { flex-wrap: wrap; }
+#cash-flow-trend-title:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 3px; }
+#cash-flow-trend-card .ring-period-toggle { background: var(--accent-inset); flex: none; }
 .cash-flow-plot {
-  position: relative; min-width: 0; height: clamp(250px, min(34vw, 40dvh), 360px); padding: 12px 14px 7px;
-  border: 1px solid var(--accent-line); border-radius: 17px; background: var(--accent-inset);
+  position: relative; min-width: 0; height: clamp(250px, min(34vw, 40dvh), 360px); margin-top: 10px;
 }
 .overview-grid .overview-goal { display: flex; flex-direction: column; color: #2c1716; }
 .overview-goal .panel-heading h3 { font-size: 18px; }
@@ -454,7 +481,7 @@ body #auth-overlay {
   .balance-stats strong { font-size: 20px; }
 }
 @media (max-width: 780px) {
-  .cash-flow-plot { height: clamp(220px, 55vw, 255px); padding-inline: 8px; }
+  .cash-flow-plot { height: clamp(220px, 55vw, 255px); }
   html, body { touch-action: pan-x pan-y pinch-zoom; }
   body { display: flex; flex-direction: column; }
   body .spine {
