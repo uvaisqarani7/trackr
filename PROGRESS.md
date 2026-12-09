@@ -1,24 +1,24 @@
 # Trackr progress
 
-## v91 navigation color correction preview
+## Production release v91
 
-The desktop rail and mobile dock use the approved glowing coral selection in both themes. The Dark mobile dock shares the pale desktop surface, and the Dark desktop logo uses a high-contrast coral gradient. The floating spacing, safe-area handling and calculator clearance are preserved. Physical-device approval is pending. [PR #90](https://github.com/uvaisqarani7/trackr/pull/90)
+[PR #90](https://github.com/uvaisqarani7/trackr/pull/90) carries the approved v91 application revision `a69498d` to production. The desktop rail and mobile dock use the same glowing coral selection in both themes. Dark uses pale navigation surfaces and a high-contrast coral gradient for the desktop logo. The release preserves floating dock spacing, safe-area handling, calculator clearance and existing navigation behavior. [Trackr production](https://trackr-fgj.pages.dev/)
 
-Chromium verified the shared selection at 1440 px in both desktop rail states and at mobile widths of 320, 390, 430 and 760 px. Checks covered the Dark logo, its forced-colors fallback, keyboard and touch navigation, viewport resizing, asymmetric safe-area insets and calculator clearance. The Light desktop rail matched v90 pixel for pixel. All 14 Node tests passed. An installed v90 browser upgraded to v91, preserved a sample entry and reopened offline.
+The owner tested v91 on physical desktop and mobile devices in both themes and approved the release. Chromium verified the shared selection at 1440 px in both desktop rail states and at mobile widths of 320, 390, 430 and 760 px. Checks covered the Dark logo, its forced-colors fallback, keyboard and touch navigation, viewport resizing, asymmetric safe-area insets and calculator clearance. The Light desktop rail matched v90 pixel for pixel. All 14 Node tests passed. An installed v90 browser upgraded to v91, preserved a sample entry and reopened offline.
 
 ## v90 navigation polish preview
 
-The Dark desktop rail uses a more saturated coral monogram for stronger contrast. The mobile dock floats above the bottom edge with visible background spacing and centers within the horizontal safe area. Light keeps the coral selection on charcoal, and Dark uses a pale selection on graphite. The existing dock layout keeps the calculator and scrollable content above the dock. Physical-device approval is pending. [PR #90](https://github.com/uvaisqarani7/trackr/pull/90)
+The v90 preview added the floating mobile dock with visible spacing and horizontal safe-area centering. It explored a darker dock in Dark theme and a more saturated coral monogram on desktop. The v91 production release supersedes this preview.
 
 Chromium checked the desktop sidebar expanded and collapsed at 1440 px and the dock at 320, 390, 430 and 760 px in both themes. Tests covered emulated safe-area insets, viewport resizing, stable scrolling, calculator clearance and use, and all five routes. The Light desktop sidebar matched v89 pixel for pixel. All 14 Node tests passed, including 38 money-math checks. An installed v89 browser upgraded to v90, preserved a sample entry and reopened offline.
 
 ## v89 theme-adaptive sidebar preview
 
-The desktop sidebar in Dark theme now uses a white-to-soft-grey gradient, a charcoal selection pill with white labels and icons, and grey hover surfaces. Focus rings, tooltips, dividers and shadows match the lighter surface. The coral monogram, rail geometry and navigation behavior are preserved. The preview uses `design/home-balance-hierarchy`, based on the v88 production merge `c76dd11`. Physical-device approval is pending.
+The v89 preview introduced the pale Dark desktop rail and explored a charcoal selection pill. It adjusted focus rings, tooltips, dividers and shadows for the lighter rail. The v91 production release supersedes this preview.
 
 Chromium verified both themes in expanded and collapsed modes, including hover, keyboard focus, tooltips, selection, theme switching, browser Back, short-window scrolling and saved sidebar width. Light desktop sidebar captures at 1440 px and mobile dock captures at 390 and 780 px in both themes matched v88 pixel for pixel. All 14 Node tests passed, including 38 money-math checks. An installed v88 browser upgraded to v89, preserved a sample entry and reopened offline.
 
-## Production release v88
+## Previous production release v88
 
 [PR #89](https://github.com/uvaisqarani7/trackr/pull/89) carries the approved v88 application revision `a57074f` to production. Net Balance has more defined metric tiles, Wallets and the two Insights cards use deeper coral accents, and Recent activity takes the tall desktop column. Home Cash flow opens and focuses the detailed trend while keeping its day controls. Both trend ranges, chart interactions, financial calculations and mobile card order are preserved. [Trackr production](https://trackr-fgj.pages.dev/)
 
