@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v91 navigation color correction preview
+
+The desktop rail and mobile dock use the approved glowing coral selection in both themes. The Dark mobile dock shares the pale desktop surface, and the Dark desktop logo uses a high-contrast coral gradient. The floating spacing, safe-area handling and calculator clearance are preserved. Physical-device approval is pending. [PR #90](https://github.com/uvaisqarani7/trackr/pull/90)
+
+Chromium verified the shared selection at 1440 px in both desktop rail states and at mobile widths of 320, 390, 430 and 760 px. Checks covered the Dark logo, its forced-colors fallback, keyboard and touch navigation, viewport resizing, asymmetric safe-area insets and calculator clearance. The Light desktop rail matched v90 pixel for pixel. All 14 Node tests passed. An installed v90 browser upgraded to v91, preserved a sample entry and reopened offline.
+
 ## v90 navigation polish preview
 
 The Dark desktop rail uses a more saturated coral monogram for stronger contrast. The mobile dock floats above the bottom edge with visible background spacing and centers within the horizontal safe area. Light keeps the coral selection on charcoal, and Dark uses a pale selection on graphite. The existing dock layout keeps the calculator and scrollable content above the dock. Physical-device approval is pending. [PR #90](https://github.com/uvaisqarani7/trackr/pull/90)
