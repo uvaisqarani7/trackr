@@ -1777,7 +1777,7 @@
     if (desktopMql.matches) {
       el.style.bottom = 'calc(' + (Math.ceil(keyboardInset) + margin) + 'px + env(safe-area-inset-bottom))';
     } else {
-      // The phone dock is in the flex layout. Its actual top includes its safe-area margin.
+      // Measure the dock's top so bottom controls clear its height and safe-area offset.
       const dockInset = innerHeight - rail.getBoundingClientRect().top;
       el.style.bottom = (Math.ceil(Math.max(dockInset, keyboardInset)) + margin) + 'px';
     }
@@ -7534,23 +7534,8 @@
     setBottomSpaceReservation('updateBanner', 0);
   }
 
-  // A prior JS measure-and-nudge approach here (pinBottomNav, comparing .bottom-nav's rendered
-  // rect against window.visualViewport) was removed - real-device evidence showed it applied ZERO
-  // correction despite the nav still floating ~90pt above the true screen bottom. That's not a
-  // tuning problem: if the WebKit quirk responsible makes visualViewport itself report the same
-  // (wrong) height nav is already being positioned against, the two measurements agree and no gap
-  // is ever detected, even though a real gap exists against the physical screen. The actual fix
-  // is in css/styles.css - .bottom-nav is no longer position:fixed at all, so it's not subject to
-  // position:fixed's viewport-anchoring behavior (whatever it's doing on this device) in the first
-  // place; it's an ordinary in-flow flex child of body now, positioned by ordinary layout math -
-  // the same mechanism already proven correct for .views' own bottom-reaching behavior.
-  //
-  // Nothing in this file recomputed on resize/orientationchange/visualViewport-resize before this -
-  // confirmed by grep, and confirmed as the cause of a separate real-device report: a bottom-docked
-  // toast/banner positioned against a stale window.innerHeight while iOS Safari's toolbar was
-  // mid-transition. Only re-measures and repositions whatever's currently on screen - never calls
-  // into sync/Supabase/storage, so this can fire as often as the browser likes without side effects
-  // beyond a layout recalculation.
+  // The dock is anchored to the app shell in CSS. Reposition the other bottom controls
+  // when browser chrome, the keyboard or device orientation changes the viewport.
   function reflowBottomDockedUI(){
     const toastEl = document.getElementById('app-toast');
     if(toastEl && toastEl.classList.contains('show')){
