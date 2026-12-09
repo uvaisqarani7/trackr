@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v92 floating mobile dock preview
+
+In v91 the dock occupied a separate flex row, so the scrollable area ended above it. V92 anchors the dock over the viewport-height shell and lets the page scroll underneath. Clearance at the end of the scroll area keeps the last control reachable. Dock dimensions, colors, safe-area offsets and calculator clearance are preserved. Physical-device approval is pending.
+
+Chromium reproduced the v91 cutoff and captured v92 Settings at two scroll positions in both themes. Mobile checks at 390 and 320 px covered content visibly passing around and below the dock, safe-area insets, viewport resizing, all five routes and the final control with the calculator on and off. Desktop geometry and navigation colors matched v91. All 14 Node tests passed. A service-worker-controlled v91 browser session upgraded to v92, preserved a sample entry and reopened offline. Physical standalone layout still needs device verification.
+
 ## Production release v91
 
 [PR #90](https://github.com/uvaisqarani7/trackr/pull/90) carries the approved v91 application revision `a69498d` to production. The desktop rail and mobile dock use the same glowing coral selection in both themes. Dark uses pale navigation surfaces and a high-contrast coral gradient for the desktop logo. The release preserves floating dock spacing, safe-area handling, calculator clearance and existing navigation behavior. [Trackr production](https://trackr-fgj.pages.dev/)
