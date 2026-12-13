@@ -6,6 +6,7 @@ Trackr is a personal money manager with income and expense entries, wallets, bud
 | --- | --- |
 | Runtime | Static `index.html`, `css/` and browser JavaScript under `js/`. No framework or build step. Chart.js and jsPDF support charts and PDF reporting. |
 | Main workflows | `js/app.js` wires the views and forms. `js/money-math.js` handles calculations and EMI allocations. `js/overview.js` and `css/ember.css` implement the Ember design. `js/form-pickers.js` and `css/form-pickers.css` provide the shared dropdowns and calendars. |
+| Popovers and dialogs | `js/interactions.js` and `css/interactions.css` provide the header popovers and themed dialogs. Notifications open the existing budget, debt, reminder and recurring sections. Account links to Profile & Backup and the existing sign-in and sign-out flow. Quick settings links to Settings and the existing theme switch. |
 | Device storage | `js/storage.js` uses localStorage and an IndexedDB mirror. The service worker caches the app shell for installed/offline use. |
 | Cloud | `js/supabase.js` handles the account client and data access. Email/password auth, email verification/recovery and guest use are supported. Account-owned rows stay behind row-level security. |
 | Ledger sync | `js/ledger-sync.js` journals records by account, replays offline writes and checks revisions. Independent edits can merge. Conflicts are available from **Profile & Backup → Run Check**. The v83 production journal covers transactions, goals, and reminders. |
