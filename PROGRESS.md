@@ -1,6 +1,8 @@
 # Trackr progress
 
-## Production release v92
+## Approved stable production baseline v92
+
+All 14 physical-device production verification checks passed. The UI/UX and navigation optimization module is complete. The verified production build is v92 at `c4b8a27`. Start future development from the latest `main` and follow [AGENTS.md](AGENTS.md). [Trackr production](https://trackr-fgj.pages.dev/)
 
 In v91 the dock occupied a separate flex row, so the scrollable area ended above it. V92 anchors the dock over the viewport-height shell and lets the page scroll underneath. Clearance at the end of the scroll area keeps the last control reachable. Dock dimensions, colors, safe-area offsets and calculator clearance are preserved. The owner tested the preview on mobile and desktop and approved the release. [PR #91](https://github.com/uvaisqarani7/trackr/pull/91)
 
