@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v94 liquid theme reveal preview
+
+The `design/liquid-theme-transition` branch starts from the v93 production release at `6d30c31`. The desktop rail, Settings and Quick settings reveal the new theme with an 880 ms liquid edge from the activation point. Keyboard activation starts at the control center. Theme switching updates the Insights chart palette in place and preserves open editors, draft values and scroll position. Reduced motion and unsupported browsers use an immediate theme change.
+
+All 14 Node tests passed, including 38 money-math checks. Chromium verified both transition directions at 1440, 390 and 320 px, including intermediate frames, rapid activation, chart state, drafts and preference persistence. A Chromium standalone app window upgraded from the v93 service worker to v94, switched themes in both directions offline and reopened with its theme preference and sample ledger intact. Physical-device review is pending.
+
 ## v93 popovers and dialogs release
 
 The v93 application revision `0483a8d` builds on the approved v92 baseline at `c4b8a27`. The bell, Account and Quick settings open anchored panels. The notification list keeps its alert groups and dismissal rules, and its rows link to the related sections. Shared confirmations cover deletion, backup replacement and other destructive actions, with a safe Cancel and focus return. The existing service-worker update notice offers Later and Update now and checks for drafts and pending writes before activation and reload. [PR #93](https://github.com/uvaisqarani7/trackr/pull/93)
