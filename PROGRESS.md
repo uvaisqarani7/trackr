@@ -1,10 +1,12 @@
 # Trackr progress
 
-## v93 popovers and dialogs preview
+## v93 popovers and dialogs release
 
-The `design/popovers-dialogs` branch starts from the approved v92 production baseline at `c4b8a27`. The bell, Account and Quick settings open anchored panels. The notification list keeps its alert groups and dismissal rules, and its rows link to the related sections. Shared confirmations cover deletion, backup replacement and other destructive actions, with a safe Cancel and focus return. The existing service-worker update notice offers Later and Update now and checks for drafts and pending writes before activation and reload.
+The v93 application revision `0483a8d` builds on the approved v92 baseline at `c4b8a27`. The bell, Account and Quick settings open anchored panels. The notification list keeps its alert groups and dismissal rules, and its rows link to the related sections. Shared confirmations cover deletion, backup replacement and other destructive actions, with a safe Cancel and focus return. The existing service-worker update notice offers Later and Update now and checks for drafts and pending writes before activation and reload. [PR #93](https://github.com/uvaisqarani7/trackr/pull/93)
 
-All 14 Node tests passed, including 38 money-math checks. Chromium fixtures passed at 1440, 390 and 320 px in both themes for popovers, navigation, scrolling, safe-area insets and floating-control clearance. Deletion checks covered cancellation, repeated activation, transactions and linked installments, budget limits, goals and contributions, debts, collections and reminders. Auth checks used an isolated fixture. An existing v92 service-worker session upgraded to v93, preserved sample entries and reopened offline. A simulated follow-up update verified Later, manual rechecking, and deferral for drafts and pending offline writes. Physical-device review is pending.
+All 14 Node tests passed, including 38 money-math checks. Chromium fixtures passed at 1440, 390 and 320 px in both themes for popovers, navigation, scrolling, safe-area insets and floating-control clearance. Deletion checks covered cancellation, repeated activation, transactions and linked installments, budget limits, goals and contributions, debts, collections and reminders. Auth checks used an isolated fixture. An existing v92 service-worker session upgraded to v93, preserved sample entries and reopened offline. A simulated follow-up update verified Later, manual rechecking, and deferral for drafts and pending offline writes.
+
+The owner approved the v93 release after 14 of 16 physical-device checks passed. The two app update notification checks could not be triggered on the preview and are pending verification after production deployment.
 
 ## Production release v92
 
