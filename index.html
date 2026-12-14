@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="trackr-build" content="v92">
+<meta name="trackr-build" content="v93">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Trackr — Track. Manage. Grow.</title>
 <link rel="manifest" href="manifest.json">
@@ -30,9 +30,10 @@
 <meta name="apple-mobile-web-app-title" content="Trackr">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preload" href="fonts/outfit-variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=v92">
-<link rel="stylesheet" href="css/ember.css?v=v92">
-<link rel="stylesheet" href="css/form-pickers.css?v=v92">
+<link rel="stylesheet" href="css/styles.css?v=v93">
+<link rel="stylesheet" href="css/ember.css?v=v93">
+<link rel="stylesheet" href="css/form-pickers.css?v=v93">
+<link rel="stylesheet" href="css/interactions.css?v=v93">
 </head>
 <body>
 
@@ -43,11 +44,16 @@
   <button id="app-toast-close" type="button" aria-label="Dismiss">×</button>
 </div>
 
-<div id="sw-update-banner" role="status" style="display:none; position:fixed; left:50%; bottom:calc(80px + env(safe-area-inset-bottom)); z-index:4500; background:var(--card); color:var(--ink); box-shadow:var(--shadow); border-radius:18px; padding:10px 12px 10px 10px; align-items:center; gap:10px; max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 32px); font-size:13.5px; font-weight:600;">
-  <div class="update-banner-icon" style="width:32px; height:32px; border-radius:50%; background:var(--binder); color:var(--on-binder); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><span data-icon="download" data-icon-size="15"></span></div>
-  <span style="white-space:nowrap;">Update available</span>
-  <button type="button" class="btn-pill btn-black" id="sw-update-btn" style="padding:6px 14px; font-size:12.5px; white-space:nowrap;">Update</button>
-  <button type="button" id="sw-update-dismiss" aria-label="Dismiss" style="background:none; border:none; color:var(--ink-soft); font-size:16px; line-height:1; padding:0 2px; cursor:pointer;">×</button>
+<div id="sw-update-banner" role="region" aria-labelledby="sw-update-title" hidden>
+  <span class="interaction-icon" data-icon="download" aria-hidden="true"></span>
+  <div class="update-banner-copy" role="status">
+    <strong id="sw-update-title">Update available</strong>
+    <p id="sw-update-note" hidden></p>
+  </div>
+  <div class="update-banner-actions">
+    <button type="button" class="btn-pill interaction-secondary" id="sw-update-dismiss">Later</button>
+    <button type="button" class="btn-pill btn-black" id="sw-update-btn">Update now</button>
+  </div>
 </div>
 
 <nav class="spine" aria-label="Main navigation">
@@ -82,9 +88,9 @@
       <div class="topbar-left"><time id="overview-date"></time><h1 id="page-title">Home</h1></div>
       <div class="topbar-right">
         <button class="icon-circle" id="global-search-btn" aria-label="Search Trackr"><span data-icon="search"></span><span class="search-prompt">Search Trackr</span><kbd>Ctrl K</kbd></button>
-        <button class="icon-circle" id="bell-btn" aria-label="Notifications and alerts"><span data-icon="bell"></span><span class="badge-dot" id="bell-badge"></span></button>
-        <button class="icon-circle" id="profile-btn" aria-label="Profile and account"><span data-icon="user"></span></button>
-        <button class="icon-circle" id="settings-btn" aria-label="Settings"><span data-icon="sliders"></span></button>
+        <button class="icon-circle" id="bell-btn" aria-label="Notifications and alerts" aria-haspopup="dialog" aria-expanded="false" aria-controls="notifications-popover"><span data-icon="bell"></span><span class="badge-dot" id="bell-badge" aria-hidden="true"></span></button>
+        <button class="icon-circle" id="profile-btn" aria-label="Profile and account" aria-haspopup="dialog" aria-expanded="false" aria-controls="profile-popover"><span data-icon="user"></span></button>
+        <button class="icon-circle" id="settings-btn" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-popover"><span data-icon="sliders"></span></button>
       </div>
     </div>
 
@@ -1253,15 +1259,53 @@
   </div>
 </div>
 
-<div class="search-overlay" id="notifications-overlay" role="dialog" aria-modal="true" aria-label="Notifications">
-  <div class="search-overlay-inner">
-    <div class="search-overlay-header">
-      <div style="flex:1;"><strong>Notifications</strong></div>
-      <button class="icon-btn-sm" id="close-notifications-btn" aria-label="Close notifications"><span data-icon="x" data-icon-size="16"></span></button>
-    </div>
-    <div class="search-overlay-body"><div id="notifications-list"></div></div>
+<section class="interaction-popover notification-popover" id="notifications-popover" role="dialog" aria-labelledby="notifications-title" tabindex="-1" hidden>
+  <div class="interaction-popover-header">
+    <h2 id="notifications-title">Notifications</h2>
+    <span id="notifications-count" class="notification-count" aria-live="polite" hidden></span>
+    <button type="button" class="interaction-close" aria-label="Close notifications" data-popover-close><span data-icon="x" data-icon-size="16" aria-hidden="true"></span></button>
   </div>
-</div>
+  <div class="interaction-popover-body" id="notifications-list"></div>
+</section>
+
+<section class="interaction-popover" id="profile-popover" role="dialog" aria-labelledby="profile-popover-title" tabindex="-1" hidden>
+  <div class="interaction-popover-header">
+    <h2 id="profile-popover-title">Account</h2>
+    <button type="button" class="interaction-close" aria-label="Close account" data-popover-close><span data-icon="x" data-icon-size="16" aria-hidden="true"></span></button>
+  </div>
+  <div class="interaction-popover-body">
+    <div class="profile-identity">
+      <span class="interaction-icon" data-icon="user" aria-hidden="true"></span>
+      <div><strong id="profile-popover-name"></strong><span id="profile-popover-email"></span></div>
+    </div>
+    <button type="button" class="popover-action" id="profile-popover-account"><span data-icon="user" aria-hidden="true"></span> Profile &amp; Backup <span class="popover-action-arrow" data-icon="chevronRight" data-icon-size="15" aria-hidden="true"></span></button>
+    <button type="button" class="popover-action" id="profile-popover-auth"><span data-icon="lock" aria-hidden="true"></span><span id="profile-popover-auth-label">Log In</span></button>
+  </div>
+</section>
+
+<section class="interaction-popover" id="settings-popover" role="dialog" aria-labelledby="settings-popover-title" tabindex="-1" hidden>
+  <div class="interaction-popover-header">
+    <h2 id="settings-popover-title">Quick settings</h2>
+    <button type="button" class="interaction-close" aria-label="Close quick settings" data-popover-close><span data-icon="x" data-icon-size="16" aria-hidden="true"></span></button>
+  </div>
+  <div class="interaction-popover-body">
+    <button type="button" class="popover-action" id="open-full-settings-btn"><span data-icon="sliders" aria-hidden="true"></span> All Settings <span class="popover-action-arrow" data-icon="chevronRight" data-icon-size="15" aria-hidden="true"></span></button>
+    <button type="button" class="popover-action" id="quick-theme-btn"><span data-icon="theme" aria-hidden="true"></span><span id="quick-theme-label"></span></button>
+  </div>
+</section>
+
+<dialog id="interaction-dialog" aria-labelledby="interaction-dialog-title" aria-describedby="interaction-dialog-description">
+  <form method="dialog">
+    <span class="interaction-icon" aria-hidden="true"><span data-icon="trash" id="interaction-dialog-warning"></span><span data-icon="bell" id="interaction-dialog-info" hidden></span></span>
+    <h2 id="interaction-dialog-title"></h2>
+    <p id="interaction-dialog-description"></p>
+    <div class="interaction-dialog-actions">
+      <button class="btn-pill interaction-secondary" value="cancel" id="interaction-dialog-cancel" autofocus>Cancel</button>
+      <button class="btn-pill interaction-secondary" value="alternative" id="interaction-dialog-alternative" hidden></button>
+      <button class="btn-pill btn-black" value="confirm" id="interaction-dialog-confirm"></button>
+    </div>
+  </form>
+</dialog>
 
 <div class="search-overlay" id="debtdetail-overlay" role="dialog" aria-modal="true" aria-label="Debt detail">
   <div class="search-overlay-inner">
@@ -1314,12 +1358,13 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="js/money-math.js?v=v92"></script>
-<script src="js/storage.js?v=v92"></script>
-<script src="js/ledger-sync.js?v=v92"></script>
-<script src="js/supabase.js?v=v92"></script>
-<script src="js/overview.js?v=v92"></script>
-<script src="js/form-pickers.js?v=v92"></script>
-<script src="js/app.js?v=v92"></script>
+<script src="js/money-math.js?v=v93"></script>
+<script src="js/storage.js?v=v93"></script>
+<script src="js/ledger-sync.js?v=v93"></script>
+<script src="js/supabase.js?v=v93"></script>
+<script src="js/overview.js?v=v93"></script>
+<script src="js/form-pickers.js?v=v93"></script>
+<script src="js/interactions.js?v=v93"></script>
+<script src="js/app.js?v=v93"></script>
 </body>
 </html>

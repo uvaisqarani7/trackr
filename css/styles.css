@@ -896,19 +896,11 @@
      One duration+easing (--anim-duration/--anim-ease, defined in :root above), applied via the
      same .open toggle class the search-overlay above already used (see animateIn()/animateOut()
      and showOverlay()/hideOverlay() in js/app.js) - auth (login/signup/forgot/PIN-reset flows),
-     the PIN lock screen, and the update/backup banners were previously raw style.display
+     the PIN lock screen, and the backup banner were previously raw style.display
      toggles with no transition at all. transform/opacity only, never width/height/top/left. */
   #auth-overlay, #pinlock-overlay{ opacity:0; transition:opacity var(--anim-duration) var(--anim-ease); }
   #auth-overlay.open, #pinlock-overlay.open{ opacity:1; }
-  /* Horizontal centering lives here now, not as a separate inline transform on the element - only
-     one `transform` declaration can ever win for a given element, so splitting the centering
-     (inline) from the show/hide slide (here) silently dropped the slide entirely: the inline
-     transform always took precedence, leaving this rule's translateY component with no effect
-     regardless of the .open class (confirmed directly - computed transform was identical with
-     and without .open). Combining both axes in one place is what actually makes both work. */
-  #sw-update-banner{ opacity:0; transform:translateX(-50%) translateY(8px); transition:opacity var(--anim-duration) var(--anim-ease), transform var(--anim-duration) var(--anim-ease); }
-  #sw-update-banner.open{ opacity:1; transform:translateX(-50%) translateY(0); }
-  /* backup-nag-banner is a normal in-flow block (not fixed-position like the banner above), so
+  /* backup-nag-banner is a normal in-flow block, so
      only opacity is animated - transitioning height/margin to smooth its insertion into the
      layout would mean animating a layout-triggering property, which is exactly what this
      standard avoids for performance. */
@@ -924,7 +916,7 @@
      title/subtitle across mode changes. */
   .view-fade-retrigger{ animation: viewFadeIn var(--anim-duration) var(--anim-ease); }
   @media (prefers-reduced-motion: reduce){
-    #auth-overlay, #pinlock-overlay, #sw-update-banner, #backup-nag-banner, #loading-overlay, .views{ transition:none; }
+    #auth-overlay, #pinlock-overlay, #backup-nag-banner, #loading-overlay, .views{ transition:none; }
     .view-fade-retrigger{ animation:none; }
   }
   .search-overlay-header{ display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-shrink:0; }
@@ -1041,8 +1033,6 @@
   .reminder-meta{ font-size:11.5px; color:var(--ink-soft); font-weight:600; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* Explicit 44x44 tap target (WCAG's minimum), not left to the glyph's own small rendered box -
      the previous version was maybe 22x19px in practice (18px font + 2px/4px padding). */
-  .alert-dismiss-btn{ background:none; border:none; color:var(--ink-soft); font-size:18px; line-height:1; width:44px; height:44px; display:flex; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer; margin:-10px -10px 0 0; }
-  .alert-dismiss-btn:hover{ color:var(--ink); }
   .reminder-status{ font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; flex-shrink:0; }
   .reminder-status.overdue{ background:rgba(220,38,38,.12); color:var(--debit); }
   .reminder-status.upcoming{ background:rgba(245,158,11,.14); color:var(--gold); }

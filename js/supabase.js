@@ -169,6 +169,13 @@
   let pendingQueue = [];
   let queueLoaded = false;
   let retryInFlight = false;
+  let writesInFlight = 0;
+
+  async function trackWrite(write){
+    writesInFlight++;
+    try{ return await write(); }
+    finally{ writesInFlight--; }
+  }
 
   async function loadPendingQueue(){
     if(queueLoaded) return;
@@ -610,11 +617,13 @@
       return { ok:false };
     }
   }
-  async function syncOrQueue(op){
-    if(op.table==='transactions' || op.table==='goals') return runOp(op);
-    if(!navigator.onLine){ await queuePendingWrite(op); return { ok:false, queued:true }; }
-    try{ return await runOp(op); }
-    catch(e){ await queuePendingWrite(op); return { ok:false, queued:true }; }
+  function syncOrQueue(op){
+    return trackWrite(async () => {
+      if(op.table==='transactions' || op.table==='goals') return runOp(op);
+      if(!navigator.onLine){ await queuePendingWrite(op); return { ok:false, queued:true }; }
+      try{ return await runOp(op); }
+      catch(e){ await queuePendingWrite(op); return { ok:false, queued:true }; }
+    });
   }
   // Re-attempts the write for a single record the server previously refused permanently
   // (RLS/FK, see PERMANENT_FAILURE_CODES above) instead of leaving it flagged forever. A 42501
@@ -748,7 +757,10 @@
   // keep compiling, though app.js's saveCategories() now always passes it.
   function syncUpsertCategories(userId, categoriesObj, categoryMeta){ return syncOrQueue({ kind:'upsert', table:'categories', rows: toCategoryRows(categoriesObj, userId, categoryMeta) }); }
   function syncDeleteCategory(userId, name, type){ return syncOrQueue({ kind:'delete', table:'categories', match:{ user_id:userId, name, type } }); }
-  async function syncBudgets(userId, budgetsObj){
+  function syncBudgets(userId, budgetsObj){
+    return trackWrite(() => reconcileBudgets(userId, budgetsObj));
+  }
+  async function reconcileBudgets(userId, budgetsObj){
     // Budgets have no local id/delete-tracking of their own (it's a plain
     // {category: limit} map) — reconcile against whatever's on the server
     // instead: blind-upsert the current categories (relies on a DB-level
@@ -975,6 +987,7 @@
     skipMigration,
     retryPendingWrites,
     getPendingWriteCount,
+    hasWritesInFlight: () => retryInFlight || writesInFlight > 0,
     getPendingWriteSummary,
     deleteAllCloudDataForUser,
     purgeQueuedTables,

@@ -1,5 +1,35 @@
 (function(){
   "use strict";
+  const interactions = window.trackrInteractions;
+
+  function showNotice(message, title = 'Trackr'){
+    return interactions.ask({title, message, action:'OK', notice:true});
+  }
+
+  async function confirmAction(title, message, action, {destructive = true, stillCurrent, origin} = {}){
+    const scope = currentUser?.id;
+    const result = await interactions.ask({title, message, action, destructive, origin});
+    if(result !== 'confirm' || scope !== currentUser?.id) return false;
+    if(stillCurrent && !stillCurrent()){
+      showNotice('This item changed while the dialog was open. Review the current details and try again.', 'Item changed');
+      return false;
+    }
+    return true;
+  }
+
+  function unchangedRecord(read){
+    const snapshot = JSON.stringify(read());
+    return () => snapshot === JSON.stringify(read());
+  }
+
+  let ledgerChangesInProgress = 0;
+  function duringLedgerChange(change){
+    return async (...args) => {
+      ledgerChangesInProgress++;
+      try{ return await change(...args); }
+      finally{ ledgerChangesInProgress--; }
+    };
+  }
 
   /* ---------- Disable pinch/double-tap zoom everywhere ----------
      The viewport meta tag + CSS touch-action cover most browsers, but older
@@ -46,6 +76,7 @@
     eyeOff: '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.4 21.4 0 0 1 5.06-6.06M9.9 4.24A10.4 10.4 0 0 1 12 4c7 0 11 8 11 8a21.4 21.4 0 0 1-3.22 4.36M14.12 14.12a3.2 3.2 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    theme: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/>',
     check: '<polyline points="4 12 9 17 20 6"/>',
     grip: '<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>',
     delete: '<path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/>'
@@ -903,7 +934,7 @@
     renderRemindersUpcoming();
     renderUpcomingCashFlow();
     updateBellBadge();
-    if(document.getElementById('notifications-overlay').classList.contains('open')) renderNotificationsList();
+    if(!document.getElementById('notifications-popover').hidden) renderNotificationsList();
     maybeFireDueNotifications();
   }
   function saveGoals(localOnly=false){ return saveLedger('goals',goals,localOnly); }
@@ -1254,6 +1285,7 @@
   function renderTabUI(tabName, subName = null){
     const destination = document.getElementById('view-' + tabName);
     if (!destination) return;
+    interactions.closePopover();
     if (tabName === 'add') refreshEntryDateClock();
     const previous = document.querySelector('.view.active');
     const section = tabName === 'more' && subName ? document.getElementById('more-sub-' + subName) : null;
@@ -1457,7 +1489,7 @@
     });
     return row;
   }
-  const OVERLAY_STATE_FLAGS = ['catDetailOpen','txDetailOpen','goalDetailOpen','searchOpen','notificationsOpen','scheduleOpen','debtDetailOpen','diagLogOpen','colorPickerOpen','calculatorOpen'];
+  const OVERLAY_STATE_FLAGS = ['catDetailOpen','txDetailOpen','goalDetailOpen','searchOpen','scheduleOpen','debtDetailOpen','diagLogOpen','colorPickerOpen','calculatorOpen'];
   function closeAllOverlaysThenRun(action, stepsLeft){
     stepsLeft = stepsLeft===undefined ? OVERLAY_STATE_FLAGS.length : stepsLeft;
     const state = history.state;
@@ -1470,12 +1502,13 @@
     }
   }
   function wireActivityActions(container){
-    container.querySelectorAll('.del-btn').forEach(btn => btn.addEventListener('click', (e)=>{ e.stopPropagation(); deleteTransaction(btn.dataset.id); }));
+    container.querySelectorAll('.del-btn').forEach(btn => btn.addEventListener('click', (e)=>{ e.stopPropagation(); deleteTransaction(btn.dataset.id, btn); }));
     container.querySelectorAll('.edit-btn').forEach(btn => btn.addEventListener('click', (e)=>{ e.stopPropagation(); closeAllOverlaysThenRun(()=> startEditTransaction(btn.dataset.id)); }));
   }
   const OVERLAY_ANIM_MS = 260; // must match --anim-duration in css/styles.css
   function showOverlay(id){
     const el = document.getElementById(id); if(!el) return;
+    interactions.closePopover();
     el.style.display = 'flex';
     el.classList.remove('open');
     void el.offsetWidth; // force reflow so the browser registers the pre-animation state before we trigger the transition
@@ -1525,9 +1558,16 @@
     el.classList.add('view-fade-retrigger');
   }
 
+  let categoryDetailIds = new Set();
   function openCategoryDetail(category, subtitle, txList){
     setText('catdetail-title', category);
     setText('catdetail-subtitle', subtitle);
+    categoryDetailIds = new Set(txList.map(t=>t.id));
+    renderCategoryDetailEntries(txList);
+    showOverlay('category-detail-overlay');
+    if(!history.state?.catDetailOpen) history.pushState({ catDetailOpen:true }, '', '');
+  }
+  function renderCategoryDetailEntries(txList){
     const container = document.getElementById('catdetail-list'); container.innerHTML='';
     if(txList.length===0){
       container.innerHTML = '<p class="empty-note">No transactions to show.</p>';
@@ -1536,10 +1576,26 @@
       sorted.forEach(t=> container.appendChild(buildActivityRow(t, true, true)));
       wireActivityActions(container);
     }
-    showOverlay('category-detail-overlay');
-    if(!(history.state && history.state.catDetailOpen)) history.pushState({ catDetailOpen:true }, '', '');
   }
-  function closeCategoryDetail(){ hideOverlay('category-detail-overlay'); }
+  function closeCategoryDetail(){
+    hideOverlay('category-detail-overlay');
+    categoryDetailIds.clear();
+  }
+
+  function focusPageTitle(){
+    const title = document.getElementById('page-title');
+    title.tabIndex = -1;
+    title.focus({preventScroll:true});
+  }
+
+  function closeDeletedDetail(){
+    window.addEventListener('popstate', ({state}) => {
+      const id = state?.searchOpen ? 'global-search-input' : state?.catDetailOpen ? 'close-catdetail-btn' : null;
+      if(id) document.getElementById(id).focus({preventScroll:true});
+      else focusPageTitle();
+    }, {once:true});
+    history.back();
+  }
 
   let txDetailCurrentId = null;
   function formatTime12h(isoString){
@@ -2085,43 +2141,66 @@
     wireActivityActions(container);
   }
 
-  async function deleteTransaction(id){
-    const t = transactions.find(x=>x.id===id);
+  const deleteTransaction = duringLedgerChange(async (id, origin)=>{
+    const read = () => transactions.find(x=>x.id===id);
+    const t = read();
     if(!t) return false;
     // A transaction with a debtId is one half of a linked pair (see logDebtPayment) - the debt's
     // own payments array carries a matching entry (by txId), which is what debtPaid/debtRemaining
     // actually sum. Deleting the transaction without also removing that payment entry would leave
     // the debt's balance permanently wrong - exactly the "logged payments don't match History"
     // mismatch Integrity Check already checks for, just self-inflicted instead of caught later.
-    let linkedDebt = null, linkedIsReceivable = false;
-    if(t.debtId){
-      linkedDebt = debts.find(d=>d.id===t.debtId);
-      if(linkedDebt){ linkedIsReceivable = false; }
-      else { linkedDebt = receivables.find(d=>d.id===t.debtId); linkedIsReceivable = true; }
-    }
-    let msg = 'Delete this entry? This cannot be undone.';
+    const readLinkedDebt = () => t.debtId ? findInAnyDebtList(t.debtId) : undefined;
+    let linkedDebt = readLinkedDebt();
+    let msg = `${t.category} · ${fmt(t.amount)} · ${formatHuman(t.date)}. This cannot be undone.`;
     if(linkedDebt){
       const remainingBefore = debtRemaining(linkedDebt);
       const paidWithoutThis = debtPaid(linkedDebt) - t.amount;
       const remainingAfter = Math.max(0, linkedDebt.total - paidWithoutThis);
-      const noun = linkedIsReceivable ? 'what they still owe you' : 'what you still owe';
-      msg += `\n\nThis entry is linked to "${linkedDebt.name}" - deleting it will change ${noun} from ${fmt(remainingBefore)} to ${fmt(remainingAfter)}.`;
+      const noun = receivables.includes(linkedDebt) ? 'what they still owe you' : 'what you still owe';
+      msg += `\n\nThis entry is linked to "${linkedDebt.name}". Deleting it will change ${noun} from ${fmt(remainingBefore)} to ${fmt(remainingAfter)}.`;
     }
-    if(!confirm(msg)) return false;
+    const stillCurrent = unchangedRecord(() => [read(), readLinkedDebt(), receivables.includes(readLinkedDebt())]);
+    if(!await confirmAction('Delete transaction?', msg, 'Delete transaction', {stillCurrent, origin})) return false;
+    linkedDebt = readLinkedDebt();
     recentlyDeletedTxIds.add(id);
     transactions = transactions.filter(x=>x.id!==id);
     if(linkedDebt){
       linkedDebt.payments = (linkedDebt.payments||[]).filter(p=>p.txId!==id);
-      await (linkedIsReceivable ? saveReceivables() : saveDebts());
+      await (receivables.includes(linkedDebt) ? saveReceivables() : saveDebts());
     }
     await saveTransactions();
 
     await pruneDuplicateDismissalsForDeletedTx(id);
     refreshAll();
+    if(history.state?.searchOpen){
+      const searchInput = document.getElementById('global-search-input');
+      renderGlobalSearchResults(searchInput.value);
+      searchInput.focus({preventScroll:true});
+    }
+    if(categoryDetailIds.delete(id)){
+      renderCategoryDetailEntries(transactions.filter(entry=>categoryDetailIds.has(entry.id)));
+      if(history.state?.catDetailOpen) document.getElementById('close-catdetail-btn').focus({preventScroll:true});
+    }
     return true;
-  }
+  });
   let entryDateDefault = null;
   let entryDateTimer;
+  let entrySelections;
+
+  function readEntrySelections(){
+    return ['entry-type','entry-category','entry-account'].map(id => document.getElementById(id).value);
+  }
+
+  function hasEntryDraft(){
+    const date = document.getElementById('entry-date').value;
+    const amount = document.getElementById('entry-amount');
+    const selections = readEntrySelections();
+    return editingId || amount.value || amount.validity.badInput || document.getElementById('entry-note').value ||
+      document.getElementById('entry-save-recurring').checked ||
+      (entryDateDefault === null && date !== toLocalDateStr(new Date())) ||
+      entrySelections?.some((value, index) => value !== selections[index]);
+  }
 
   function refreshEntryDateLimit(now = new Date()){
     const input = document.getElementById('entry-date');
@@ -2144,6 +2223,7 @@
   function resetEntryDateDefault(now = new Date()){
     refreshEntryDateLimit(now);
     document.getElementById('entry-date').value = entryDateDefault = toLocalDateStr(now);
+    entrySelections = readEntrySelections();
   }
   function selectEntryType(type){
     for (const button of document.querySelectorAll('#entry-form .type-btn')) {
@@ -2195,8 +2275,10 @@
   }
   function goToAdd(type){
     if (editingId) cancelEdit();
+    const hasDraft = hasEntryDraft();
     switchTab('add');
     selectEntryType(type);
+    if(!hasDraft) entrySelections = readEntrySelections();
   }
 
   async function handleAddEntry(e){
@@ -2212,7 +2294,7 @@
     const note = document.getElementById('entry-note').value.trim();
     const saveRecurringChecked = document.getElementById('entry-save-recurring').checked;
     const recurringRemindChecked = document.getElementById('entry-recurring-remind').checked;
-    if(!date || !category || isNaN(amount) || amount<=0){ alert('Please fill in the date, category and a valid amount greater than 0.'); return; }
+    if(!date || !category || isNaN(amount) || amount<=0){ showNotice('Please fill in the date, category and a valid amount greater than 0.'); return; }
     if(editingId){
       const idx = transactions.findIndex(t=>t.id===editingId);
       const draft={...entryAtOpen,type,date,category,account,amount,note};
@@ -2318,9 +2400,13 @@
     refreshAll();
   }
   async function deleteRecurring(id){
+    const read = () => recurring.find(r=>r.id===id);
+    const template = read();
+    if(!template || !await confirmAction('Delete Quick Add?', `Remove the Quick Add for "${template.category}". Existing transactions will stay in your ledger.`, 'Delete Quick Add', {stillCurrent:unchangedRecord(read)})) return;
     recurring = recurring.filter(r=>r.id!==id);
     await saveRecurring();
     renderRecurringChips();
+    refreshReminderViews();
   }
 
   function populateFilterCategorySelect(type){
@@ -2627,7 +2713,7 @@
       row.innerHTML = `
         <div class="budget-row-top">
           <span class="budget-cat-left"><span class="cat-badge sm" style="${catBadgeStyle(cat, color)}">${categoryInitial(cat)}</span><span class="budget-cat-name">${escapeHtml(cat)}</span></span>
-          <span class="budget-limit-input"><span style="font-size:11.5px;color:var(--ink-soft); font-weight:600;">Limit ${settings.currency}</span><input type="number" min="0" step="1" class="budget-input" data-cat="${escapeHtml(cat)}" value="${limit||''}" placeholder="None"></span>
+          <span class="budget-limit-input"><span style="font-size:11.5px;color:var(--ink-soft); font-weight:600;">Limit ${settings.currency}</span><input type="number" min="0" step="1" class="budget-input" data-cat="${escapeHtml(cat).replaceAll('"','&quot;')}" value="${limit||''}" placeholder="None"></span>
         </div>
         ${ limit>0
           ? `<div class="budget-bar-track"><div class="budget-bar-fill" style="width:${pct}%; --meter-ink:${barColor};"></div></div><div class="budget-row-meta ${over?'over':''}">${over ? 'Over budget by '+fmt(spent-limit) : fmt(spent)+' of '+fmt(limit)+' spent · '+fmt(Math.max(0,limit-spent))+' left'}</div>`
@@ -2637,8 +2723,20 @@
     });
     container.querySelectorAll('.budget-input').forEach(inp=>{
       inp.addEventListener('change', async (e)=>{
-        const cat = e.target.dataset.cat; const val = parseFloat(e.target.value);
-        if(isNaN(val) || val<=0){ delete budgets[cat]; } else { budgets[cat] = val; }
+        const cat = inp.dataset.cat;
+        const val = parseFloat(inp.value);
+        if(isNaN(val) || val<=0){
+          const limit = budgets[cat];
+          if(limit === undefined) return;
+          const accepted = await confirmAction('Remove budget limit?', `Remove the monthly limit for "${cat}". Your transactions will stay in your ledger.`, 'Remove limit', {
+            stillCurrent:() => budgets[cat] === limit,
+            origin:inp
+          });
+          if(!accepted){ inp.value = budgets[cat] ?? ''; return; }
+          delete budgets[cat];
+        } else {
+          budgets[cat] = val;
+        }
         await saveBudgets(); renderBudgetSetList(); renderBudgetWatchInsights(); updateBellBadge();
       });
     });
@@ -2924,7 +3022,7 @@
     const form = document.getElementById('contrib-form-'+goalId); if(!form) return;
     const amount = parseFloat(form.querySelector('.contrib-amount').value);
     const date = form.querySelector('.contrib-date').value;
-    if(isNaN(amount) || amount<=0 || !date){ alert('Please enter a valid amount and date.'); return; }
+    if(isNaN(amount) || amount<=0 || !date){ showNotice('Please enter a valid amount and date.'); return; }
     const g = goals.find(x=>x.id===goalId); if(!g) return;
     const wasComplete = goalRemaining(g) <= 0.004;
     if(!Array.isArray(g.contributions)) g.contributions = [];
@@ -2946,7 +3044,7 @@
     const initialSaved = parseFloat(document.getElementById('goal-initial-saved').value) || 0;
     const targetDate = document.getElementById('goal-target-date').value || null;
     const note = document.getElementById('goal-note').value.trim();
-    if(!name || isNaN(target) || target<=0){ alert('Please enter a goal name and a valid target amount.'); return; }
+    if(!name || isNaN(target) || target<=0){ showNotice('Please enter a goal name and a valid target amount.'); return; }
     if(editingGoalId){
       const idx = goals.findIndex(g=>g.id===editingGoalId);
       if(idx>-1) goals[idx] = { ...goals[idx], name, target, initialSaved, targetDate, note };
@@ -2971,7 +3069,9 @@
     document.getElementById('add-goal-form').scrollIntoView({ behavior:'smooth', block:'nearest' });
   }
   async function deleteGoal(id){
-    if(!confirm('Delete this savings goal? This only removes the goal tracker — it does not affect any of your transactions.')) return false;
+    const read = () => goals.find(g=>g.id===id);
+    const goal = read();
+    if(!goal || !await confirmAction('Delete savings goal?', `Remove "${goal.name}" and its contribution history. Your transactions will stay in your ledger.`, 'Delete goal', {stillCurrent:unchangedRecord(read)})) return false;
     goals = goals.filter(g=>g.id!==id);
     await saveGoals();
 
@@ -3007,8 +3107,10 @@
       fields.appendChild(row);
     });
     renderGoalDetailContributions(g);
-    showOverlay('goaldetail-overlay');
-    history.pushState({ goalDetailOpen:true }, '', '');
+    if(!history.state?.goalDetailOpen){
+      showOverlay('goaldetail-overlay');
+      history.pushState({ goalDetailOpen:true }, '', '');
+    }
   }
   function closeGoalDetail(){ hideOverlay('goaldetail-overlay'); goalDetailCurrentId=null; }
   function renderGoalDetailContributions(g){
@@ -3057,19 +3159,24 @@
     const form = document.getElementById('editcontrib-form-'+contribId); if(!form) return;
     const amount = parseFloat(form.querySelector('.ec-amount').value);
     const date = form.querySelector('.ec-date').value;
-    if(isNaN(amount) || amount<=0 || !date){ alert('Please enter a valid amount and date.'); return; }
+    if(isNaN(amount) || amount<=0 || !date){ showNotice('Please enter a valid amount and date.'); return; }
     contrib.amount = amount; contrib.date = date;
     await saveGoals();
     openGoalDetail(goalId);
     refreshAll();
   }
   async function deleteContribution(goalId, contribId){
-    if(!confirm('Delete this contribution record?')) return;
-    const g = goals.find(x=>x.id===goalId); if(!g) return;
-    const idx = (g.contributions||[]).findIndex(c=>c.id===contribId); if(idx===-1) return;
+    const read = () => goals.find(g=>g.id===goalId);
+    const contribution = read()?.contributions?.find(c=>c.id===contribId);
+    if(!contribution || !await confirmAction('Delete contribution?', `Remove this ${fmt(contribution.amount)} contribution from your savings goal.`, 'Delete contribution', {stillCurrent:unchangedRecord(read)})) return;
+    const g = read();
+    const idx = g.contributions.findIndex(c=>c.id===contribId);
     g.contributions.splice(idx,1);
     await saveGoals();
-    openGoalDetail(goalId);
+    if(goalDetailCurrentId === goalId && history.state?.goalDetailOpen){
+      openGoalDetail(goalId);
+      document.getElementById('close-goaldetail-btn').focus({preventScroll:true});
+    }
     refreshAll();
   }
 
@@ -3084,9 +3191,9 @@
     const total = type==='emi' ? (emiAmount * tenure) : lumpTotal;
     const startDate = document.getElementById('debt-start-date').value;
     const note = document.getElementById('debt-note').value.trim();
-    if(!name || !startDate){ alert(`Please fill in the ${isReceivable?'receivable':'debt'} name and a start date.`); return; }
-    if(type==='emi' && (isNaN(emiAmount) || emiAmount<=0 || !tenure || tenure<=0)){ alert('Please enter a valid EMI amount and tenure in months.'); return; }
-    if(type==='lump' && (isNaN(lumpTotal) || lumpTotal<=0)){ alert('Please enter a valid total amount.'); return; }
+    if(!name || !startDate){ showNotice(`Please fill in the ${isReceivable?'receivable':'debt'} name and a start date.`); return; }
+    if(type==='emi' && (isNaN(emiAmount) || emiAmount<=0 || !tenure || tenure<=0)){ showNotice('Please enter a valid EMI amount and tenure in months.'); return; }
+    if(type==='lump' && (isNaN(lumpTotal) || lumpTotal<=0)){ showNotice('Please enter a valid total amount.'); return; }
     const list = currentDebtList();
     if(editingDebtId){
       const idx = list.findIndex(d=>d.id===editingDebtId);
@@ -3193,20 +3300,23 @@
     const amount = parseFloat(form.querySelector('.lp-amount').value);
     const date = form.querySelector('.lp-date').value;
     const account = form.querySelector('.lp-account') ? form.querySelector('.lp-account').value : (accounts[0] ? accounts[0].name : 'Cash');
-    if(isNaN(amount) || amount<=0 || !date){ alert('Please enter a valid amount and date.'); return; }
+    if(isNaN(amount) || amount<=0 || !date){ showNotice('Please enter a valid amount and date.'); return; }
     await logDebtPayment(debtId, amount, date, account);
   }
 
-  async function deleteDebt(id){
+  const deleteDebt = duringLedgerChange(async id=>{
     const isReceivable = receivables.some(d=>d.id===id);
-    const list = isReceivable ? receivables : debts;
+    const readList = () => isReceivable ? receivables : debts;
+    const read = () => readList().find(d=>d.id===id);
+    const debt = read();
+    if(!debt) return false;
     const deletedIds = isReceivable ? recentlyDeletedReceivableIds : recentlyDeletedDebtIds;
     const saveFn = isReceivable ? saveReceivables : saveDebts;
-    const msg = isReceivable
-      ? 'Remove this receivable from your tracker? Past collections already recorded in your transactions will NOT be deleted.'
-      : 'Remove this debt from your tracker? Past payments already recorded in your transactions will NOT be deleted.';
-    if(!confirm(msg)) return false;
+    const label = isReceivable ? 'receivable' : debt.type === 'emi' ? 'EMI debt' : 'debt';
+    const msg = `Remove "${debt.name}" from your tracker. Past ${isReceivable ? 'collections' : 'payments'} will stay in your ledger.`;
+    if(!await confirmAction(`Delete ${label}?`, msg, `Delete ${label}`, {stillCurrent:unchangedRecord(read)})) return false;
     deletedIds.add(id);
+    const list = readList();
     const idx = list.findIndex(d=>d.id===id);
     if(idx>-1) list.splice(idx,1);
     // Past payments deliberately stay (see the confirm message above), but their debtId
@@ -3223,7 +3333,7 @@
     if(currentUser) window.trackrSync.syncDeleteDebt(currentUser.id, id);
     refreshAll();
     return true;
-  }
+  });
 
   function ordinalSuffix(n){
     n = parseInt(n,10);
@@ -3320,7 +3430,9 @@
     refreshReminderViews();
   }
   async function deleteReminder(id){
-    if(!confirm('Delete this reminder?')) return;
+    const read = () => reminders.find(r=>r.id===id);
+    const reminder = read();
+    if(!reminder || !await confirmAction('Delete reminder?', `Remove "${reminder.title}" and any future occurrences of this reminder.`, 'Delete reminder', {stillCurrent:unchangedRecord(read)})) return;
     reminders = reminders.filter(r=>r.id!==id);
     await saveReminders();
     refreshReminderViews();
@@ -3331,14 +3443,14 @@
     const repeat = document.getElementById('reminder-repeat-value').value;
     const amount = parseFloat(document.getElementById('reminder-amount').value) || 0;
     const note = document.getElementById('reminder-note').value.trim();
-    if(!title){ alert('Please enter a title for this reminder.'); return; }
+    if(!title){ showNotice('Please enter a title for this reminder.'); return; }
     let dueDay = null, dueDate = null;
     if(repeat==='monthly'){
       dueDay = parseInt(document.getElementById('reminder-due-day').value, 10);
-      if(!dueDay || dueDay<1 || dueDay>31){ alert('Please enter a valid day of the month (1–31).'); return; }
+      if(!dueDay || dueDay<1 || dueDay>31){ showNotice('Please enter a valid day of the month (1–31).'); return; }
     } else {
       dueDate = document.getElementById('reminder-due-date').value;
-      if(!dueDate){ alert('Please pick a due date.'); return; }
+      if(!dueDate){ showNotice('Please pick a due date.'); return; }
     }
     let remindDaysBefore = parseInt(document.getElementById('reminder-remind-before').value, 10);
     if(!Number.isFinite(remindDaysBefore) || remindDaysBefore<0) remindDaysBefore = 0;
@@ -3454,8 +3566,8 @@
     return y;
   }
   function downloadPDF(){
-    if(!currentReport){ alert('Please choose a valid period first.'); return; }
-    if(!window.jspdf){ alert('The PDF library could not load. Please check your connection and try again.'); return; }
+    if(!currentReport){ showNotice('Please choose a valid period first.'); return; }
+    if(!window.jspdf){ showNotice('The PDF library could not load. Please check your connection and try again.'); return; }
     try{
       const { jsPDF } = window.jspdf; const doc = new jsPDF(); const marginX = 14; let y = 20;
       doc.setFont('helvetica','bold'); doc.setFontSize(17); doc.text('Trackr', marginX, y); y += 7;
@@ -3525,11 +3637,11 @@
       }
       const safeLabel = currentReport.label.replace(/[^a-z0-9]+/gi,'_').toLowerCase();
       doc.save(`trackr_${safeLabel}.pdf`);
-    }catch(err){ console.error(err); alert('Something went wrong creating the PDF. Please try again.'); }
+    }catch(err){ console.error(err); showNotice('Something went wrong creating the PDF. Please try again.'); }
   }
   function csvEscape(val){ val = String(val==null?'':val); if(/[",\n]/.test(val)) return '"'+val.replace(/"/g,'""')+'"'; return val; }
   function downloadCSV(){
-    if(!currentReport){ alert('Please choose a valid period first.'); return; }
+    if(!currentReport){ showNotice('Please choose a valid period first.'); return; }
     const rows = [['Date','Type','Category','Particulars','Amount']];
     currentReport.filtered.forEach(t=> rows.push([t.date, t.type==='income'?'Credit':'Debit', t.category, t.note||'', t.amount.toFixed(2)]));
     rows.push([]);
@@ -3634,23 +3746,26 @@
       (d.payments||[]).forEach(p=>{ if(p.txId && txIdMap[p.txId]) p.txId = txIdMap[p.txId]; });
     });
   }
+  let replacingData = false;
   function handleRestoreFile(e){
     const file = e.target.files[0]; if(!file) return;
+    e.target.value = '';
+    if(replacingData) return;
+    replacingData = true;
+    const scope = currentUser?.id;
     const reader = new FileReader();
+    reader.onerror = () => {
+      replacingData = false;
+      showNotice('Choose a valid Trackr backup (.json) file and try again.', 'Could not read backup');
+    };
     reader.onload = async ()=>{
       try{
         const data = JSON.parse(reader.result);
         if(!Array.isArray(data.transactions) || !data.categories){ throw new Error('Invalid file'); }
-        // Explicit, unambiguous: a full replace, every data type, no exceptions - matches how
-        // categories/settings/wallets/recurring/reminders/budgets already behaved; transactions/
-        // debts/receivables used to silently merge instead (see below), which is exactly what
-        // this confirmation now rules out up front.
-        if(!confirm(
-          "Replace ALL current data with this backup file?\n\n" +
-          "Everything you have now — transactions, debts, receivables, goals, budgets, categories, " +
-          "wallets, and reminders — will be permanently deleted, on this device and in your account. " +
-          "This cannot be undone."
-        )) return;
+        if(scope !== currentUser?.id || !await confirmAction('Replace current data?',
+          'This backup will replace your transactions, debts, receivables, goals, budgets, categories, wallets, recurring items and reminders ' +
+          (currentUser ? 'on this device and in your account. ' : 'on this device. ') +
+          'This cannot be undone.', 'Replace data', {origin:document.getElementById('restore-btn')})) return;
 
         // Delete this account's existing cloud data BEFORE writing anything new - a full
         // replace means nothing from before should survive anywhere, not just locally. (Doing
@@ -3727,7 +3842,7 @@
           await window.trackrSync.syncUpsertGoals(currentUser.id, goals);
           await ledgerSync.flush(currentUser.id);
           window.trackrSync.syncBudgets(currentUser.id, budgets);
-          // This screen's own confirm() text (above) promises categories are replaced "in your
+          // This screen's own confirmation (above) promises categories are replaced "in your
           // account" too, same as every other data type here - deleteAllCloudDataForUser above
           // already wiped the account's old cloud categories, so this uploads the restored set
           // as the account's new one. categoriesReconciledOnce is left as-is (untouched, same as
@@ -3749,10 +3864,15 @@
         refreshAll();
         renderCategoriesView();
         if(settings.appLockEnabled && settings.appLockPin) lockApp();
-        alert('Backup restored successfully.');
-      }catch(err){ console.error(err); alert('Could not read this file. Please make sure it is a valid Trackr backup (.json) file.'); }
+        showNotice('The backup is now loaded on this device.', 'Backup restored');
+      }catch(err){
+        console.error(err);
+        showNotice('Please make sure this is a valid Trackr backup (.json) file.', 'Could not restore backup');
+      }finally{
+        replacingData = false;
+      }
     };
-    reader.readAsText(file); e.target.value = '';
+    reader.readAsText(file);
   }
 
   function openGlobalSearch(){
@@ -3764,68 +3884,88 @@
   }
   function closeGlobalSearch(){ hideOverlay('search-overlay'); }
 
-  function openNotificationsOverlay(){
-    renderNotificationsList();
-    showOverlay('notifications-overlay');
-    history.pushState({ notificationsOpen:true }, '', '');
+  function goToPopoverTarget(tab, sub, sectionId){
+    switchTab(tab, sub);
+    const destination = sectionId && document.getElementById(sectionId);
+    if(destination?.getClientRects().length){
+      destination.tabIndex = -1;
+      destination.focus({preventScroll:true});
+      destination.scrollIntoView({block:'nearest'});
+    } else {
+      focusPageTitle();
+    }
   }
-  function closeNotificationsOverlay(){ hideOverlay('notifications-overlay'); }
-  function goToAlertTarget(tab, sub){
-    history.back();
-    setTimeout(()=> switchTab(sub ? 'more' : tab, sub), 50);
-  }
+
+  let notificationMarkup = '';
   function renderNotificationsList(){
-    const container = document.getElementById('notifications-list'); container.innerHTML='';
     const { overBudget, overdueDebts, dueReminders, dueRecurring } = collectAlerts();
-    if(overBudget.length+overdueDebts.length+dueReminders.length+dueRecurring.length === 0){
-      container.innerHTML = '<p class="empty-note">You\'re all caught up — no alerts right now.</p>';
-      return;
+    const count = overBudget.length + overdueDebts.length + dueReminders.length + dueRecurring.length;
+    const countLabel = document.getElementById('notifications-count');
+    countLabel.hidden = count === 0;
+    if(countLabel.textContent !== String(count)) countLabel.textContent = String(count);
+
+    function row({key, title, status, meta, symbol, tone = '', urgent = false, tab = 'more', sub = '', dismiss}){
+      const dismissButton = dismiss ? `<button type="button" class="interaction-close" data-dismiss-budget="${encodeURIComponent(dismiss)}" aria-label="Dismiss budget alert for ${escapeHtml(title).replaceAll('"','&quot;')}"><span aria-hidden="true">${icon('x', 16)}</span></button>` : '';
+      return `<div class="notification-row">
+        <button type="button" class="notification-link" data-notification="${encodeURIComponent(key)}" data-tab="${tab}" data-sub="${sub}">
+          <span class="interaction-icon ${tone}" aria-hidden="true">${icon(symbol, 17)}</span>
+          <span class="notification-copy">
+            <strong>${escapeHtml(title)}</strong>
+            <span class="notification-meta"><span class="notification-status${urgent?' is-urgent':''}">${escapeHtml(status)}</span>${meta ? ' · ' + escapeHtml(meta) : ''}</span>
+          </span>
+          <span class="popover-action-arrow" aria-hidden="true">${icon('chevronRight', 14)}</span>
+        </button>${dismissButton}
+      </div>`;
     }
-    function addSection(label){
-      const h = document.createElement('div'); h.className='activity-group-label'; h.textContent=label; container.appendChild(h);
+    function group(label, rows){
+      return rows.length ? `<section class="notification-group"><h3>${label}</h3>${rows.join('')}</section>` : '';
     }
-    // title: the category/debt/reminder name, demoted to a small label (was previously the
-    // biggest text in the card, competing with the number that actually matters).
-    // keyFigure: the one number/status worth noticing at a glance - "Over by ₹1,100.00", "2
-    // installments overdue", "Due today" - now visually primary, matching the big-number/small-
-    // label relationship .txdetail-amount/.txdetail-category already use in the transaction
-    // detail overlay, rather than a single run-on sentence.
-    // meta: secondary supporting context, shown only when there's something worth adding beyond
-    // the key figure itself (e.g. the raw spent/limit numbers behind "Over by...").
-    function addRow(title, keyFigure, isAlert, meta, onClick, dismissKey){
-      const row = document.createElement('div'); row.className='reminder-card clickable-row';
-      const metaHtml = meta ? `<div class="reminder-meta">${escapeHtml(meta)}</div>` : '';
-      row.innerHTML = `<div class="reminder-card-top"><div><div class="reminder-name">${escapeHtml(title)}</div><div class="reminder-key-figure${isAlert?' alert':''}">${escapeHtml(keyFigure)}</div>${metaHtml}</div></div>`;
-      row.addEventListener('click', onClick);
-      if(dismissKey){
-        const dismissBtn = document.createElement('button');
-        dismissBtn.type = 'button'; dismissBtn.className = 'alert-dismiss-btn';
-        dismissBtn.setAttribute('aria-label', 'Dismiss this alert');
-        dismissBtn.textContent = '×';
-        dismissBtn.addEventListener('click', (e)=>{
-          e.stopPropagation();
-          dismissBudgetAlert(dismissKey);
+
+    const markup = count === 0 ? '<p class="notification-empty">You’re all caught up.</p>' : [
+      group('Over Budget', overBudget.map(b => row({
+        key:'budget-' + b.key, title:b.category, status:`Over by ${fmt(b.spent - b.limit)}`,
+        meta:`${fmt(b.spent)} spent of ${fmt(b.limit)} limit`, symbol:'target', urgent:true, sub:'budgets', dismiss:b.key
+      }))),
+      group('Overdue Debts', overdueDebts.map(d => {
+        const missed = debtOverdueCount(d);
+        return row({
+          key:'debt-' + d.id, title:d.name, status:`${missed} installment${missed === 1 ? '' : 's'} overdue`,
+          symbol:'creditCard', urgent:true, sub:'debts'
         });
-        row.querySelector('.reminder-card-top').appendChild(dismissBtn);
-      }
-      container.appendChild(row);
+      })),
+      group('Reminders', dueReminders.map(({r,status}) => row({
+        key:'reminder-' + r.id, title:r.title, status:reminderStatusLabel(status),
+        meta:[status.dueLabel, r.amount ? fmt(r.amount) : ''].filter(Boolean).join(' · '),
+        symbol:'bell', tone:'notification-icon-warning', urgent:status.overdue, sub:'reminders'
+      }))),
+      group('Due for Logging', dueRecurring.map(({r,status}) => row({
+        key:'recurring-' + r.id, title:r.category, status:reminderStatusLabel(status), meta:`${status.dueLabel} · ${fmt(r.amount)}`,
+        symbol:r.type === 'income' ? 'arrowUp' : 'history', tone:r.type === 'income' ? 'notification-icon-credit' : 'notification-icon-warning',
+        urgent:status.overdue, tab:'insights'
+      })))
+    ].join('');
+    if(markup === notificationMarkup) return;
+    notificationMarkup = markup;
+    const container = document.getElementById('notifications-list');
+    const focused = document.activeElement;
+    const hadFocus = container.contains(focused);
+    const scroll = container.scrollTop;
+    container.innerHTML = markup;
+    container.scrollTop = scroll;
+    if(hadFocus){
+      const key = focused.dataset.notification || focused.dataset.dismissBudget;
+      const selector = focused.dataset.dismissBudget ? '[data-dismiss-budget]' : '[data-notification]';
+      const replacement = [...container.querySelectorAll(selector)].find(btn => (btn.dataset.notification || btn.dataset.dismissBudget) === key);
+      (replacement || container.querySelector('.notification-link') || container.parentElement).focus({preventScroll:true});
     }
-    if(overBudget.length){
-      addSection('Over Budget');
-      overBudget.forEach(b=> addRow(b.category, `Over by ${fmt(b.spent-b.limit)}`, true, `${fmt(b.spent)} spent of ${fmt(b.limit)} limit`, ()=> goToAlertTarget(null,'budgets'), b.key));
-    }
-    if(overdueDebts.length){
-      addSection('Overdue Debts');
-      overdueDebts.forEach(d=> addRow(d.name, `${debtOverdueCount(d)} installment${debtOverdueCount(d)===1?'':'s'} overdue`, true, '', ()=> goToAlertTarget(null,'debts')));
-    }
-    if(dueReminders.length){
-      addSection('Reminders');
-      dueReminders.forEach(({r,status})=> addRow(r.title, reminderStatusLabel(status), false, r.amount?fmt(r.amount):'', ()=> goToAlertTarget(null,'reminders')));
-    }
-    if(dueRecurring.length){
-      addSection('Due for Logging');
-      dueRecurring.forEach(({r,status})=> addRow(r.category, reminderStatusLabel(status), false, fmt(r.amount), ()=> goToAlertTarget('insights',null)));
-    }
+    interactions.positionPopover();
+  }
+
+  function renderProfilePopover(){
+    const name = currentUser?.user_metadata?.full_name;
+    setText('profile-popover-name', currentUser ? (typeof name === 'string' && name.trim() || 'Signed in') : 'Guest');
+    setText('profile-popover-email', currentUser ? currentUser.email || '' : 'Using this device only');
+    setText('profile-popover-auth-label', currentUser ? 'Log Out' : 'Log In');
   }
   async function dismissBudgetAlert(key){
     settings.dismissedBudgetAlerts[key] = true;
@@ -3947,8 +4087,10 @@
       fields.appendChild(row);
     });
     renderDebtDetailPayments(d, isReceivable);
-    showOverlay('debtdetail-overlay');
-    history.pushState({ debtDetailOpen:true }, '', '');
+    if(!history.state?.debtDetailOpen){
+      showOverlay('debtdetail-overlay');
+      history.pushState({ debtDetailOpen:true }, '', '');
+    }
   }
   function closeDebtDetail(){ hideOverlay('debtdetail-overlay'); debtDetailCurrentId=null; }
   function renderDebtDetailPayments(d, isReceivable){
@@ -3993,7 +4135,7 @@
     const form = document.getElementById('editpay-form-'+paymentId); if(!form) return;
     const amount = parseFloat(form.querySelector('.ep-amount').value);
     const date = form.querySelector('.ep-date').value;
-    if(isNaN(amount) || amount<=0 || !date){ alert('Please enter a valid amount and date.'); return; }
+    if(isNaN(amount) || amount<=0 || !date){ showNotice('Please enter a valid amount and date.'); return; }
     payment.amount = amount; payment.date = date;
     await (isReceivable ? saveReceivables() : saveDebts());
     if(payment.txId){
@@ -4003,12 +4145,14 @@
     openDebtDetail(debtId);
     refreshAll();
   }
-  async function deletePayment(debtId, paymentId){
-    if(!confirm('Delete this payment record? Its linked transaction (if found) will be removed too.')) return;
+  const deletePayment = duringLedgerChange(async (debtId, paymentId)=>{
     const isReceivable = receivables.some(x=>x.id===debtId);
-    const list = isReceivable ? receivables : debts;
-    const d = list.find(x=>x.id===debtId); if(!d) return;
-    const idx = (d.payments||[]).findIndex(p=>p.id===paymentId); if(idx===-1) return;
+    const read = () => (isReceivable ? receivables : debts).find(x=>x.id===debtId);
+    const label = isReceivable ? 'collection' : 'payment';
+    const original = read()?.payments?.find(p=>p.id===paymentId);
+    if(!original || !await confirmAction(`Delete ${label}?`, `Remove this ${fmt(original.amount)} ${label}. Its linked transaction will also be deleted if it exists.`, `Delete ${label}`, {stillCurrent:unchangedRecord(read)})) return;
+    const d = read();
+    const idx = d.payments.findIndex(p=>p.id===paymentId);
     const payment = d.payments[idx];
     d.payments.splice(idx,1);
     await (isReceivable ? saveReceivables() : saveDebts());
@@ -4016,9 +4160,12 @@
       const txIdx = transactions.findIndex(t=>t.id===payment.txId);
       if(txIdx>-1){ recentlyDeletedTxIds.add(payment.txId); transactions.splice(txIdx,1); await saveTransactions(); }
     }
-    openDebtDetail(debtId);
+    if(debtDetailCurrentId === debtId && history.state?.debtDetailOpen){
+      openDebtDetail(debtId);
+      document.getElementById('close-debtdetail-btn').focus({preventScroll:true});
+    }
     refreshAll();
-  }
+  });
 
   function renderGlobalSearchResults(query){
     const container = document.getElementById('global-search-results'); container.innerHTML='';
@@ -4049,7 +4196,6 @@
       const h = document.createElement('div'); h.className='activity-group-label'; h.textContent='Transactions'; container.appendChild(h);
       matchedTx.forEach(t=> container.appendChild(buildActivityRow(t, true, true)));
       wireActivityActions(container);
-      container.querySelectorAll('.edit-btn, .del-btn').forEach(b=> b.addEventListener('click', closeGlobalSearch));
     }
   }
 
@@ -4331,7 +4477,7 @@
   function addCategory(type, name){
     name = (name||'').trim(); if(!name) return;
     const exists = categories[type].some(c=>c.toLowerCase()===name.toLowerCase());
-    if(exists){ alert('This category already exists.'); return; }
+    if(exists){ showNotice('This category already exists.'); return; }
     categories[type].push(name); saveCategories();
     populateEntryCategorySelect(document.getElementById('entry-type').value);
     populateFilterCategorySelect(document.getElementById('filter-type').value);
@@ -4339,8 +4485,11 @@
     renderCategoriesView();
     if(type==='expense') renderBudgetSetList();
   }
-  function deleteCategory(type, name){
-    if(!confirm(`Remove "${name}" from ${type} categories? Past entries will keep this category label.`)) return;
+  async function deleteCategory(type, name){
+    const read = () => [categories[type].includes(name), budgets[name]];
+    const limit = type === 'expense' && budgets[name] !== undefined;
+    const message = `Remove "${name}"${limit ? ' and its monthly budget limit' : ''}. Past transactions will keep this category label.`;
+    if(!categories[type].includes(name) || !await confirmAction('Remove category?', message, 'Remove category', {stillCurrent:unchangedRecord(read)})) return;
     categories[type] = categories[type].filter(c=>c!==name);
     // Frees this category's position/colour immediately - a manually-picked swatch must return to
     // the available pool the instant its category is deleted (not just once some other device
@@ -4415,7 +4564,7 @@
     const oldName = acc.name;
     if(oldName===newName){ renderAccountsList(); return; }
     if(accounts.some(a=>a.id!==id && a.name.toLowerCase()===newName.toLowerCase())){
-      alert('Another wallet already has this name.');
+      showNotice('Another wallet already has this name.');
       return;
     }
     // Transactions reference a wallet by its NAME, not its id (there is no wallet foreign key on
@@ -4454,7 +4603,7 @@
     const input = document.getElementById('new-account-name');
     const name = input.value.trim();
     if(!name) return;
-    if(accounts.some(a=>a.name.toLowerCase()===name.toLowerCase())){ alert('This account already exists.'); return; }
+    if(accounts.some(a=>a.name.toLowerCase()===name.toLowerCase())){ showNotice('This account already exists.'); return; }
     accounts.push({ id:'acc_'+Date.now()+'_'+Math.random().toString(36).slice(2,5), name });
     await saveAccounts();
     input.value='';
@@ -4463,9 +4612,11 @@
     refreshAll();
   }
   async function deleteAccount(id){
-    if(accounts.length<=1){ alert('You need at least one account — add another before removing this one.'); return; }
-    const acc = accounts.find(a=>a.id===id); if(!acc) return;
-    if(!confirm(`Remove "${acc.name}"? Past entries already tagged to it will keep showing "${acc.name}", but it won't be selectable for new entries.`)) return;
+    if(accounts.length<=1){ showNotice('You need at least one account — add another before removing this one.'); return; }
+    const read = () => accounts.find(a=>a.id===id);
+    const acc = read(); if(!acc) return;
+    const stillCurrent = unchangedRecord(() => [read(), accounts.length > 1]);
+    if(!await confirmAction('Remove wallet?', `Past transactions will keep the "${acc.name}" label. This wallet will be removed from the choices for new entries.`, 'Remove wallet', {stillCurrent})) return;
     accounts = accounts.filter(a=>a.id!==id);
     await saveAccounts();
     if(currentUser) window.trackrSync.syncDeleteAccount(currentUser.id, id);
@@ -4611,6 +4762,7 @@
     const badge = document.getElementById('bell-badge');
     if(totalAlerts>0){ badge.style.display='flex'; badge.textContent = totalAlerts>9?'9+':String(totalAlerts); }
     else { badge.style.display='none'; }
+    document.getElementById('bell-btn').setAttribute('aria-label', totalAlerts ? `Notifications and alerts (${totalAlerts})` : 'Notifications and alerts');
   }
 
   function refreshAll(){
@@ -4907,6 +5059,8 @@
     showOnlyAuthView('auth-reset-done-view');
   }
   function showAuthOverlay(mode){
+    interactions.closePopover();
+    interactions.cancelDialog();
     authMode = mode || 'login';
     const title = document.getElementById('auth-title');
     const subtitle = document.getElementById('auth-subtitle');
@@ -5198,13 +5352,22 @@
   // with a message specific to *why* it's still queued, rather than guess. This is simpler to
   // reason about than "clear and hope the sync finishes in time", and never leaves local
   // storage in an ambiguous half-synced state.
+  let accountActionInProgress = false;
+  async function handleAccountAction(){
+    if(!currentUser){ showAuthOverlay('login'); return; }
+    if(accountActionInProgress) return;
+    accountActionInProgress = true;
+    try{ await logOutUser(); }
+    finally{ accountActionInProgress = false; }
+  }
   async function logOutUser(){
+    const scope = currentUser.id;
     let retryResult = { stuckOnNetwork: false };
     try{ retryResult = await window.trackrSync.retryPendingWrites(); }catch(e){}
     if(currentUser){
       await ledgerSync.flush(currentUser.id);
       if(ledgerSync.journal(currentUser.id).some(item=>!item.op.review)){
-        alert('This device still has changes waiting to sync. Reconnect and try again before signing out.');
+        showNotice('This device still has changes waiting to sync. Reconnect and try again before signing out.');
         return;
       }
     }
@@ -5216,21 +5379,22 @@
       // rejecting (bad data, a stale reference) will NEVER clear no matter how many times this
       // is retried, so that case needs a real way out, not a dead end.
       if(retryResult.stuckOnNetwork || !navigator.onLine || pendingCount < 0){
-        alert("Couldn't confirm all your changes have synced to your account yet. Connect to the internet and try again before logging out, so nothing gets lost.");
+        showNotice("Couldn't confirm all your changes have synced to your account yet. Connect to the internet and try again before logging out, so nothing gets lost.");
         return;
       }
       let summary = { count: pendingCount, tables: [] };
       try{ summary = await window.trackrSync.getPendingWriteSummary(); }catch(e){}
       const tableList = summary.tables.length ? summary.tables.join(', ') : 'your data';
-      const wantsLogoutAnyway = confirm(
-        `${summary.count} change${summary.count===1?'':'s'} to ${tableList} couldn't be saved to your account, even though you're connected — the server is rejecting the write itself, not a connection issue, so retrying again won't help.\n\n` +
-        `Log out anyway? Those unsaved changes will stay only on this device and won't be backed up until you log back in from it.`
+      const wantsLogoutAnyway = await confirmAction('Log out with unsynced changes?',
+        `${summary.count} change${summary.count===1?'':'s'} to ${tableList} couldn't be saved to your account. Those changes will stay on this device until you log back in here.`,
+        'Log out anyway', {destructive:false}
       );
       if(!wantsLogoutAnyway) return;
       // Falls through to the normal logout below - the stuck queue entries are left in local
       // storage as-is (not deleted), so if this device is used again before anything overwrites
       // them, they're still there to retry.
     }
+    if(currentUser?.id !== scope) return;
     // From here logout is definitely proceeding - cover the screen before anything below runs (see
     // coverScreenForLogout's own comment for why this can't just rely on the reload's timing).
     logHomeReveal('logout-start');
@@ -5364,6 +5528,8 @@
     }
   }
   function showPinOverlay(mode){
+    interactions.closePopover();
+    interactions.cancelDialog();
     pinMode = mode;
     const overlay = document.getElementById('pinlock-overlay');
     const title = document.getElementById('pinlock-title');
@@ -5947,8 +6113,9 @@
         download.onclick=()=>triggerDownload(JSON.stringify(op,null,2),'trackr-change.json','application/json');
         const dismiss=document.createElement('button');
         dismiss.type='button'; dismiss.className='btn-pill btn-outline'; dismiss.textContent='Dismiss saved change';
-        dismiss.onclick=()=>{
-          if(confirm('Discard this device’s saved copy of the conflicting change?')){
+        dismiss.onclick=async()=>{
+          const snapshot = localStorage.getItem(key);
+          if(await confirmAction('Discard saved change?', 'Remove the saved copy of this conflicting change from this device.', 'Discard change', {stillCurrent:() => localStorage.getItem(key) === snapshot})){
             localStorage.removeItem(key); runIntegrityCheck();
           }
         };
@@ -5962,7 +6129,7 @@
           const apply=document.createElement('button');
           apply.type='button'; apply.className='btn-pill btn-black'; apply.textContent='Use my change';
           apply.onclick=async()=>{
-            if(!confirm('Apply the displayed change to your account?')) return;
+            if(!await confirmAction('Apply your saved change?', 'Use the displayed change to update the record in your account.', 'Apply change', {destructive:false, stillCurrent:() => currentUser?.id === op.user && localStorage.getItem(key) !== null})) return;
             apply.disabled=true;
             const after=ledgerSync.merge(op,op.remote,true);
             ledgerSync.enqueue({user:op.user,table:op.table,id:op.id,before:op.remote,after});
@@ -5979,7 +6146,7 @@
     results.querySelectorAll('.unsyncable-remove-btn').forEach(btn=>{
       btn.addEventListener('click', async ()=>{
         const table = btn.dataset.table, listName = btn.dataset.list, id = btn.dataset.id;
-        if(!confirm(`Remove this record from this device only? Your account's cloud copy, if one exists, is not touched — this only affects local data on this device, with no way to undo.`)) return;
+        if(!await confirmAction('Remove local record?', 'This permanently removes the record from this device. Any copy in your account will stay there.', 'Remove local record')) return;
         btn.disabled = true;
         await removeUnsyncableRecord(table, listName, id);
         refreshAll();
@@ -6072,7 +6239,7 @@
     }
   }
   async function clearCalcHistoryForCurrentScope(){
-    if(!confirm("Clear the calculator's recent-calculations list? This only affects the calculator's own history, not any of your financial data.")) return;
+    if(!await confirmAction('Clear calculator history?', 'Clear your recent calculations. Your financial records will stay intact.', 'Clear history')) return;
     calcHistory[duplicateDismissalScopeKey()] = [];
     await saveCalcHistory();
     renderCalcHistory();
@@ -6084,6 +6251,7 @@
     if(!fab) return;
     fab.style.display = calcFabEnabled() ? 'flex' : 'none';
     positionCalcFab();
+    positionUpdateBanner();
   }
   function syncCalcFabToggleUI(){
     const toggle = document.getElementById('calc-fab-toggle');
@@ -6392,7 +6560,7 @@
       // to send it to, so recovery via this path isn't possible at all. Surfacing the actual
       // last resort here (not just documenting it elsewhere) rather than leaving a dead end.
       if(!currentUser){
-        alert("Resetting your PIN this way needs you to be logged into your account, so a code can be emailed to you — this device is currently using Trackr without an account.\n\nIf you can't log into your account either, the only way back in is to clear this browser's site data for Trackr and start over. That permanently erases anything on this device that hasn't been backed up to your account.");
+        showNotice("Resetting your PIN this way needs you to be logged into your account, so a code can be emailed to you — this device is currently using Trackr without an account.\n\nIf you can't log into your account either, the only way back in is to clear this browser's site data for Trackr and start over. That permanently erases anything on this device that hasn't been backed up to your account.");
         return;
       }
       const btn = e.currentTarget;
@@ -6406,7 +6574,7 @@
       btn.disabled = false;
       btn.textContent = originalText;
       if(!sent){
-        alert("Couldn't send a code to your email right now — check your connection and try again.");
+        showNotice("Couldn't send a code to your email right now — check your connection and try again.");
         return;
       }
       showPinOverlay('recover');
@@ -6475,11 +6643,31 @@
     document.querySelectorAll('.more-row').forEach(btn=> btn.addEventListener('click', ()=> switchTab('more', btn.dataset.sub)));
     document.querySelectorAll('[data-back]').forEach(btn=> btn.addEventListener('click', backToMoreMenu));
 
-    document.getElementById('bell-btn').addEventListener('click', openNotificationsOverlay);
-    document.getElementById('close-notifications-btn').addEventListener('click', ()=> history.back());
-    document.getElementById('notifications-overlay').addEventListener('click', (e)=>{ if(e.target.id==='notifications-overlay') history.back(); });
-    document.getElementById('settings-btn').addEventListener('click', ()=>{ switchTab('more', 'settings'); });
-    document.getElementById('profile-btn').addEventListener('click', ()=>{ switchTab('more', 'account'); });
+    interactions.bindPopover('bell-btn', renderNotificationsList);
+    interactions.bindPopover('profile-btn', renderProfilePopover);
+    interactions.bindPopover('settings-btn', () => {
+      setText('quick-theme-label', settings.theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme');
+    });
+    document.getElementById('notifications-list').addEventListener('click', event => {
+      const dismiss = event.target.closest('[data-dismiss-budget]');
+      if(dismiss){
+        dismiss.disabled = true;
+        dismissBudgetAlert(decodeURIComponent(dismiss.dataset.dismissBudget));
+        return;
+      }
+      const link = event.target.closest('[data-notification]');
+      if(link) goToPopoverTarget(link.dataset.tab, link.dataset.sub || null, link.dataset.tab === 'insights' ? 'recurring-due-card' : null);
+    });
+    document.getElementById('profile-popover-account').addEventListener('click', () => goToPopoverTarget('more', 'account'));
+    document.getElementById('profile-popover-auth').addEventListener('click', () => {
+      interactions.closePopover(true);
+      handleAccountAction();
+    });
+    document.getElementById('open-full-settings-btn').addEventListener('click', () => goToPopoverTarget('more', 'settings'));
+    document.getElementById('quick-theme-btn').addEventListener('click', () => {
+      interactions.closePopover(true);
+      changeTheme(settings.theme === 'dark' ? 'light' : 'dark', document.getElementById('settings-btn'));
+    });
     document.getElementById('backup-nag-now-btn').addEventListener('click', downloadBackup);
     document.getElementById('backup-nag-later-btn').addEventListener('click', dismissBackupNag);
     document.getElementById('app-toast-close').addEventListener('click', hideAppToast);
@@ -6502,6 +6690,7 @@
     document.getElementById('global-search-input').addEventListener('input', (e)=> renderGlobalSearchResults(e.target.value));
     document.getElementById('search-overlay').addEventListener('click', (e)=>{ if(e.target.id==='search-overlay') history.back(); });
     document.addEventListener('keydown', (e)=>{
+      if(interactions.hasOpenDialog()) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         if (e.repeat || document.querySelector('.search-overlay.open') ||
             ['auth-overlay', 'pinlock-overlay', 'loading-overlay'].some(id => document.getElementById(id)?.getClientRects().length)) return;
@@ -6567,10 +6756,11 @@
       const id = txDetailCurrentId;
       closeAllOverlaysThenRun(()=> startEditTransaction(id));
     });
-    document.getElementById('txdetail-delete-btn').addEventListener('click', async ()=>{
-      if(!txDetailCurrentId) return;
-      const deleted = await deleteTransaction(txDetailCurrentId);
-      if(deleted && document.getElementById('txdetail-overlay').classList.contains('open')) history.back();
+    document.getElementById('txdetail-delete-btn').addEventListener('click', async (event)=>{
+      const id = txDetailCurrentId;
+      if(!id) return;
+      const deleted = await deleteTransaction(id, event.currentTarget);
+      if(deleted && txDetailCurrentId === id && history.state?.txDetailOpen) closeDeletedDetail();
     });
 
     document.getElementById('close-debtdetail-btn').addEventListener('click', ()=> history.back());
@@ -6581,9 +6771,10 @@
       closeAllOverlaysThenRun(()=> startEditDebt(id));
     });
     document.getElementById('debtdetail-delete-btn').addEventListener('click', async ()=>{
-      if(!debtDetailCurrentId) return;
-      const deleted = await deleteDebt(debtDetailCurrentId);
-      if(deleted && document.getElementById('debtdetail-overlay').classList.contains('open')) history.back();
+      const id = debtDetailCurrentId;
+      if(!id) return;
+      const deleted = await deleteDebt(id);
+      if(deleted && debtDetailCurrentId === id && history.state?.debtDetailOpen) closeDeletedDetail();
     });
 
     document.getElementById('close-goaldetail-btn').addEventListener('click', ()=> history.back());
@@ -6594,9 +6785,10 @@
       closeAllOverlaysThenRun(()=> startEditGoal(id));
     });
     document.getElementById('goaldetail-delete-btn').addEventListener('click', async ()=>{
-      if(!goalDetailCurrentId) return;
-      const deleted = await deleteGoal(goalDetailCurrentId);
-      if(deleted && document.getElementById('goaldetail-overlay').classList.contains('open')) history.back();
+      const id = goalDetailCurrentId;
+      if(!id) return;
+      const deleted = await deleteGoal(id);
+      if(deleted && goalDetailCurrentId === id && history.state?.goalDetailOpen) closeDeletedDetail();
     });
 
     document.querySelectorAll('#theme-select [data-theme-choice]').forEach(button => {
@@ -6664,8 +6856,8 @@
       maybeFireDueNotifications();
     });
     document.getElementById('test-notif-btn').addEventListener('click', async ()=>{
-      if(!('Notification' in window)){ alert('Notifications are not supported in this browser.'); return; }
-      if(Notification.permission!=='granted'){ alert('Turn on notifications with the Enable button first.'); return; }
+      if(!('Notification' in window)){ showNotice('Notifications are not supported in this browser.'); return; }
+      if(Notification.permission!=='granted'){ showNotice('Turn on notifications with the Enable button first.'); return; }
       await fireNotification('Trackr test', 'If you can see this, notifications are working on this device.');
     });
 
@@ -6815,61 +7007,71 @@
       await saveSettings(); refreshAll();
     });
 
-    document.getElementById('account-action-btn').addEventListener('click', ()=>{
-      if(currentUser) logOutUser(); else showAuthOverlay('login');
-    });
+    document.getElementById('account-action-btn').addEventListener('click', handleAccountAction);
     document.getElementById('backup-btn').addEventListener('click', downloadBackup);
     document.getElementById('restore-btn').addEventListener('click', ()=> document.getElementById('restore-file-input').click());
     document.getElementById('integrity-check-btn').addEventListener('click', runIntegrityCheck);
     document.getElementById('restore-file-input').addEventListener('change', handleRestoreFile);
 
     document.getElementById('reset-data-btn').addEventListener('click', async ()=>{
-      if(!confirm('This will permanently delete all entries, categories, budgets, debts, goals, accounts, recurring templates, and reminders you have saved. Continue?')) return;
-      // Asked fresh every time (never a remembered default) since this is destructive and
-      // irreversible - someone could reasonably expect either answer, so don't guess.
-      const alsoDeleteCloud = currentUser ? confirm(
-        "Also permanently delete this data from your account in the cloud?\n\n" +
-        "If you cancel, only this device is cleared — your account keeps its cloud copy."
-      ) : false;
-      // The cloud delete must be CONFIRMED complete before any local data is touched - not the
-      // other way around. If it fails, or this tab is backgrounded/killed before it resolves,
-      // local data must still be exactly as it was, not wiped ahead of a cloud copy that was
-      // never actually confirmed gone (see performCloudResetDelete's own comment, and
-      // resumeInterruptedResetIfAny for what happens if this app is reopened mid-delete).
-      if(alsoDeleteCloud && currentUser){
-        const cloudDeleteConfirmed = await performCloudResetDelete(currentUser.id);
-        if(!cloudDeleteConfirmed) return;
-        // Cloud is now CONFIRMED empty for this account - re-seed it as a fresh signup would,
-        // rather than leaving it (and this device) genuinely blank. See finishConfirmedReset's
-        // own comment for why this is safe and why it can't reopen the earlier silent-reseed bug.
-        await finishConfirmedReset(currentUser.id);
-      } else {
-        // Local-only reset (declined the cloud prompt, or not logged in at all) - the cloud copy,
-        // if any, was never touched, so there's nothing to treat as "confirmed empty" here. Just
-        // the local wipe, same as before this round's fix.
-        await hardClearAllLocalDataNoSync();
-        settings = { currency:'₹', theme:'light', dismissedBudgetAlerts:{} };
-        try{ await window.storage.set('settings', JSON.stringify(settings)); }catch(e){}
-        // Reset Everything is a full wipe of this account's data on this device, unlike an
-        // ordinary logout - duplicateDismissals stays intentionally untouched by logout (see its
-        // own declaration), but this deliberately-more-aggressive action clears this account's
-        // own dismissal scope too, same as everything else here.
-        delete duplicateDismissals[duplicateDismissalScopeKey()];
-        try{ await window.storage.set('duplicateDismissals', JSON.stringify(duplicateDismissals)); }catch(e){}
-      }
-      populateEntryCategorySelect(document.getElementById('entry-type').value);
-      populateEntryAccountSelect();
-      if(typeof populateHistoryFilterAccountSelect==='function') populateHistoryFilterAccountSelect();
-      populateFilterCategorySelect(document.getElementById('filter-type').value);
-      populateHistoryFilterCategorySelect(document.getElementById('history-filter-type').value);
-      applyTheme('light');
-      balancesRevealed = false; isAppLocked = false;
-      if(hideBalancesTimer){ clearTimeout(hideBalancesTimer); hideBalancesTimer = null; }
-      if(appLockTimer){ clearTimeout(appLockTimer); appLockTimer = null; }
-      syncHideBalancesUI(); syncAppLockUI(); syncNetWorthToggleUI(); syncSfxToggleUI();
-      refreshAll();
-      renderCategoriesView();
+      if(replacingData) return;
+      replacingData = true;
+      try{ await resetAllData(); }
+      finally{ replacingData = false; }
     });
+  }
+
+  async function resetAllData(){
+    const scope = currentUser?.id;
+    const location = scope ? 'in the location you choose next' : 'on this device';
+    if(!await confirmAction('Reset Trackr data?', `This permanently deletes the entries, categories, budgets, debts, goals, accounts, recurring items and reminders ${location}.`, scope ? 'Choose what to reset' : 'Reset this device')) return;
+    const choice = scope ? await interactions.ask({
+      title:'Where should Trackr reset data?',
+      message:'Reset this device to clear its local data and keep your account copy. Reset the device and cloud to permanently remove both copies.',
+      action:'Reset device and cloud',
+      alternativeAction:'Reset this device',
+      destructive:true
+    }) : 'alternative';
+    if(choice === 'cancel' || scope !== currentUser?.id) return;
+    const alsoDeleteCloud = choice === 'confirm';
+    // The cloud delete must be CONFIRMED complete before any local data is touched - not the
+    // other way around. If it fails, or this tab is backgrounded/killed before it resolves,
+    // local data must still be exactly as it was, not wiped ahead of a cloud copy that was
+    // never actually confirmed gone (see performCloudResetDelete's own comment, and
+    // resumeInterruptedResetIfAny for what happens if this app is reopened mid-delete).
+    if(alsoDeleteCloud && currentUser){
+      const cloudDeleteConfirmed = await performCloudResetDelete(currentUser.id);
+      if(!cloudDeleteConfirmed) return;
+      // Cloud is now CONFIRMED empty for this account - re-seed it as a fresh signup would,
+      // rather than leaving it (and this device) genuinely blank. See finishConfirmedReset's
+      // own comment for why this is safe and why it can't reopen the earlier silent-reseed bug.
+      await finishConfirmedReset(currentUser.id);
+    } else {
+      // Local-only reset (chosen explicitly, or not logged in) - the cloud copy,
+      // if any, was never touched, so there's nothing to treat as "confirmed empty" here. Just
+      // the local wipe, same as before this round's fix.
+      await hardClearAllLocalDataNoSync();
+      settings = { currency:'₹', theme:'light', dismissedBudgetAlerts:{} };
+      try{ await window.storage.set('settings', JSON.stringify(settings)); }catch(e){}
+      // Reset Everything is a full wipe of this account's data on this device, unlike an
+      // ordinary logout - duplicateDismissals stays intentionally untouched by logout (see its
+      // own declaration), but this deliberately-more-aggressive action clears this account's
+      // own dismissal scope too, same as everything else here.
+      delete duplicateDismissals[duplicateDismissalScopeKey()];
+      try{ await window.storage.set('duplicateDismissals', JSON.stringify(duplicateDismissals)); }catch(e){}
+    }
+    populateEntryCategorySelect(document.getElementById('entry-type').value);
+    populateEntryAccountSelect();
+    if(typeof populateHistoryFilterAccountSelect==='function') populateHistoryFilterAccountSelect();
+    populateFilterCategorySelect(document.getElementById('filter-type').value);
+    populateHistoryFilterCategorySelect(document.getElementById('history-filter-type').value);
+    applyTheme('light');
+    balancesRevealed = false; isAppLocked = false;
+    if(hideBalancesTimer){ clearTimeout(hideBalancesTimer); hideBalancesTimer = null; }
+    if(appLockTimer){ clearTimeout(appLockTimer); appLockTimer = null; }
+    syncHideBalancesUI(); syncAppLockUI(); syncNetWorthToggleUI(); syncSfxToggleUI();
+    refreshAll();
+    renderCategoriesView();
   }
 
   function syncAccountStatusUI(){
@@ -6883,6 +7085,7 @@
       note.textContent = 'Not logged in — using this device only.';
       btn.textContent = 'Log In';
     }
+    renderProfilePopover();
     renderBackupContextNote();
   }
   // Attaches (or detaches, if user is null) a Supabase user to the already-running app —
@@ -6904,9 +7107,8 @@
       return;
     }
     const noun = localCount===1 ? 'entry' : 'entries';
-    // Question first, consequence second - matches every other confirm() in the app (e.g.
-    // "Delete this entry? This cannot be undone."), and reads faster on a small screen than
-    // opening with context before ever getting to the actual yes/no being asked.
+    // Keep this sign-in decision separate from the cancellable destructive dialogs. Its
+    // negative answer explicitly declines migration and switches the device to cloud data.
     const wantsMerge = confirm(
       `Add the ${localCount} ${noun} saved on this device to your account?\n\n` +
       `If you cancel, they won't be added, and this device will show your account's cloud data instead.`
@@ -7148,6 +7350,8 @@
   // device, this guarantees nothing in that gap is ever visible, rather than relying on the
   // timing lining up.
   function coverScreenForLogout(){
+    interactions.closePopover();
+    interactions.cancelDialog();
     const el = document.getElementById('loading-overlay');
     if(!el) return;
     el.style.transition = 'none';
@@ -7235,11 +7439,13 @@
     history.replaceState({ tab:'home', sub:null }, '', '');
     window.addEventListener('popstate', (e)=>{
       const state = e.state || { tab:'home', sub:null };
+      interactions.closePopover();
+      interactions.cancelDialog();
       if(!state.searchOpen){ closeGlobalSearch(); }
+      else renderGlobalSearchResults(document.getElementById('global-search-input').value);
       if(!state.scheduleOpen){ closeSchedule(); }
       if(!state.catDetailOpen){ closeCategoryDetail(); }
       if(!state.txDetailOpen){ closeTransactionDetail(); }
-      if(!state.notificationsOpen){ closeNotificationsOverlay(); }
       if(!state.debtDetailOpen){ closeDebtDetail(); }
       if(!state.goalDetailOpen){ closeGoalDetail(); }
       if(!state.diagLogOpen){ closeDiagLogOverlay(); }
@@ -7502,7 +7708,11 @@
   /* ---------- PWA update detection ----------
      Only ever touches the Cache Storage API (via sw.js) - never localStorage or
      IndexedDB, so local data and the Supabase session are untouched by an update. */
-  let updateInProgress = false; // only reload on controllerchange if WE asked for this activation
+  let updateInProgress = false;
+  let awaitingUpdateActivation = false;
+  let updateOffer;
+  let dismissedUpdate;
+  let updateTimeout;
   let swRegistration = null;
   function getRunningSwVersion(){
     return new Promise((resolve) => {
@@ -7513,41 +7723,130 @@
       navigator.serviceWorker.controller.postMessage({ type:'GET_VERSION' }, [channel.port2]);
     });
   }
-  function showUpdateBanner(reg, reloadReady = false){
-    const el = document.getElementById('sw-update-banner');
-    if(!el || (!reg?.waiting && !reloadReady)) return;
-    positionAtViewportBottom(el, 14);
-    animateIn(el, 'flex');
-    setBottomSpaceReservation('updateBanner', el.getBoundingClientRect().height + 14);
-    const btn = document.getElementById('sw-update-btn');
-    btn.onclick = () => {
-      btn.disabled = true;
-      btn.textContent = 'Updating…';
-      updateInProgress = true;
-      if(reg?.waiting) reg.waiting.postMessage({ type:'SKIP_WAITING' });
-      else location.reload();
-    };
+  const updateBanner = document.getElementById('sw-update-banner');
+  const updateButton = document.getElementById('sw-update-btn');
+  const updateLater = document.getElementById('sw-update-dismiss');
+  const updateNote = document.getElementById('sw-update-note');
+
+  function positionUpdateBanner(){
+    if(updateBanner.hidden) return;
+    const fab = document.getElementById('calc-fab');
+    const calculatorHeight = desktopMql.matches || !fab.getClientRects().length ? 0 : fab.offsetHeight + 12;
+    const gap = 10 + calculatorHeight;
+    positionAtViewportBottom(updateBanner, gap);
+    setBottomSpaceReservation('updateBanner', updateBanner.offsetHeight + gap);
   }
+
+  function setUpdateNote(message){
+    updateNote.textContent = message;
+    updateNote.hidden = !message;
+    positionUpdateBanner();
+  }
+
+  function showUpdateBanner(reg, reloadReady = false, manual = false){
+    const worker = reloadReady ? navigator.serviceWorker.controller : reg?.waiting;
+    if(!worker || (!manual && worker === dismissedUpdate)) return;
+    if(!updateOffer || updateOffer.worker !== worker) setUpdateNote('');
+    updateOffer = {worker, reloadReady, reg};
+    updateBanner.hidden = false;
+    positionUpdateBanner();
+  }
+
   function hideUpdateBanner(){
-    const el = document.getElementById('sw-update-banner');
-    if(el) animateOut(el);
+    const focused = updateBanner.contains(document.activeElement);
+    updateBanner.hidden = true;
     setBottomSpaceReservation('updateBanner', 0);
+    if(focused){
+      const checkButton = document.getElementById('check-update-btn');
+      if(checkButton.getClientRects().length) checkButton.focus({preventScroll:true});
+      else focusPageTitle();
+    }
+  }
+
+  function hasUnsavedForms(){
+    if(hasEntryDraft()) return true;
+    const openEditors = '#add-goal-form, #add-debt-form, #add-reminder-form, .contribution-form, .log-payment-form, .rename-account-form';
+    for(const editor of document.querySelectorAll(openEditors)){
+      const overlay = editor.closest('.search-overlay');
+      if(editor.style.display !== 'none' && (!overlay || overlay.classList.contains('open'))) return true;
+    }
+    const inputs = '#new-account-name, #new-income-cat, #new-expense-cat, .budget-input';
+    const defaultRate = typeof settings.calcDefaultEmiRate === 'number' ? String(settings.calcDefaultEmiRate) : '';
+    return [...document.querySelectorAll(inputs)].some(input => input.value !== input.defaultValue || input.validity.badInput)
+      || document.getElementById('currency-input').value !== settings.currency
+      || document.getElementById('calc-default-emi-rate').value !== defaultRate;
+  }
+
+  async function updateBlocker(){
+    const user = currentUser?.id;
+    let pending = 0;
+    try{
+      if(user) pending = await window.trackrSync.getPendingWriteCount();
+      if(user && ledgerSync.journal(user).some(({op}) => !op.review)) pending++;
+    }catch(e){
+      return 'Trackr couldn’t check for pending changes. Try again before updating.';
+    }
+    if(user !== currentUser?.id || accountActionInProgress || replacingData || startAppForUserPromise ||
+        ['loading-overlay','auth-overlay','pinlock-overlay'].some(id => document.getElementById(id).getClientRects().length)){
+      return 'Finish the current account or security step before updating.';
+    }
+    if(interactions.hasOpenDialog() || history.state?.calculatorOpen || hasUnsavedForms()){
+      return 'Finish or clear your open form before updating.';
+    }
+    if(pending || ledgerChangesInProgress || window.trackrSync?.hasWritesInFlight()){
+      return 'Trackr still has changes to sync. Try again after syncing.';
+    }
+    return '';
+  }
+
+  function stopUpdate(message){
+    clearTimeout(updateTimeout);
+    updateInProgress = false;
+    awaitingUpdateActivation = false;
+    updateButton.disabled = false;
+    updateLater.disabled = false;
+    updateButton.textContent = 'Update now';
+    setUpdateNote(message);
+  }
+
+  async function reloadAfterUpdate(){
+    clearTimeout(updateTimeout);
+    const blocked = await updateBlocker();
+    if(blocked){ stopUpdate(blocked); return; }
+    location.reload();
+  }
+
+  async function requestAppUpdate(){
+    if(updateInProgress || !updateOffer) return;
+    updateInProgress = true;
+    updateButton.disabled = true;
+    updateLater.disabled = true;
+    updateButton.textContent = 'Updating…';
+    setUpdateNote('');
+    const blocked = await updateBlocker();
+    if(blocked){ stopUpdate(blocked); return; }
+    const {worker, reloadReady, reg} = updateOffer;
+    if(reloadReady || navigator.serviceWorker.controller === worker){
+      await reloadAfterUpdate();
+    } else if(reg?.waiting === worker){
+      awaitingUpdateActivation = true;
+      updateTimeout = setTimeout(() => stopUpdate('Trackr couldn’t finish the update. Try again.'), 12000);
+      worker.postMessage({type:'SKIP_WAITING'});
+    } else {
+      stopUpdate('Check for updates again in Profile & Backup.');
+    }
   }
 
   // The dock is anchored to the app shell in CSS. Reposition the other bottom controls
   // when browser chrome, the keyboard or device orientation changes the viewport.
   function reflowBottomDockedUI(){
+    positionCalcFab();
     const toastEl = document.getElementById('app-toast');
     if(toastEl && toastEl.classList.contains('show')){
       positionAtViewportBottom(toastEl, 14);
       setBottomSpaceReservation('toast', toastEl.getBoundingClientRect().height + 14);
     }
-    const bannerEl = document.getElementById('sw-update-banner');
-    if(bannerEl && bannerEl.classList.contains('open')){
-      positionAtViewportBottom(bannerEl, 14);
-      setBottomSpaceReservation('updateBanner', bannerEl.getBoundingClientRect().height + 14);
-    }
-    positionCalcFab();
+    positionUpdateBanner();
   }
   // Round "calculator" - unlike the toast/banner above, the FAB is meant to stay visible on every
   // screen for as long as the setting is on (not a transient show/hide), so its reservation is
@@ -7579,7 +7878,11 @@
   if(window.visualViewport) window.visualViewport.addEventListener('resize', scheduleViewportReflow);
 
   if ('serviceWorker' in navigator) {
-    document.getElementById('sw-update-dismiss').addEventListener('click', hideUpdateBanner);
+    updateButton.addEventListener('click', requestAppUpdate);
+    updateLater.addEventListener('click', () => {
+      dismissedUpdate = updateOffer?.worker;
+      hideUpdateBanner();
+    });
     // Registered immediately rather than waiting for window's 'load' event (which only fires
     // once every image/font/CDN script has finished) - on a slow connection, that delay was
     // exactly the window where someone could install to the home screen and background the
@@ -7615,13 +7918,13 @@
     // first-ever activation too (an ordinary first visit, not an update - there's no
     // "old" version to move away from) - only reload here if the user actually clicked
     // Update above, otherwise every fresh install would silently reload itself once.
-    let reloadedForUpdate = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       diagLogPage('page:controllerchange', { updateInProgress });
       updateVersionDisplay();
-      if(!updateInProgress || reloadedForUpdate) return;
-      reloadedForUpdate = true;
-      location.reload();
+      if(awaitingUpdateActivation){
+        awaitingUpdateActivation = false;
+        reloadAfterUpdate();
+      }
     });
   }
 
@@ -7632,8 +7935,8 @@
     if(!appVersionNote) return;
     const worker = await getRunningSwVersion();
     if(pageBuildVersion && worker && Number(worker.slice(1)) > Number(pageBuildVersion.slice(1))){
-      appVersionNote.textContent = `This tab is running ${pageBuildVersion}. Choose Update to load ${worker}.`;
-      showUpdateBanner(swRegistration, true);
+      appVersionNote.textContent = `This tab is running ${pageBuildVersion}. Choose Update now to load ${worker}.`;
+      showUpdateBanner(swRegistration, true, checked);
       return;
     }
     const version = pageBuildVersion || worker;
@@ -7655,7 +7958,7 @@
         // produced a new worker, it'll be sitting in .installing or .waiting by now.
         await new Promise(r => setTimeout(r, 800));
         if(swRegistration.waiting && navigator.serviceWorker.controller){
-          showUpdateBanner(swRegistration);
+          showUpdateBanner(swRegistration, false, true);
           if(appVersionNote) appVersionNote.textContent = 'A new version is available below.';
         } else if(swRegistration.installing){
           if(appVersionNote) appVersionNote.textContent = 'Downloading an update — check back in a moment.';
