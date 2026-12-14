@@ -1,10 +1,18 @@
 # Trackr progress
 
+## v95 liquid theme reveal performance preview
+
+Physical-device testing of v94 found stalls after repeated theme switches. Chromium traced repeated rasterization of a clip path that extended beyond the viewport and showed a finished animation still attached after each switch. V95 bounds the liquid mask, reveals the live page through a single outgoing snapshot, and explicitly releases the animation at completion or cancellation. The reveal keeps its 880 ms timing and activation origin. The existing Insights chart updates its palette when visible and retains its range and legend selection. [PR #94](https://github.com/uvaisqarani7/trackr/pull/94)
+
+Chromium completed four runs of 20 alternating switches at 1440 × 900 and 390 × 844. Each size covered normal pacing and rapid repeat inputs. The first and twentieth reveals showed the liquid edge in intermediate frames, and every completed switch released its effect. The median of the per-switch 95th-percentile frame intervals held steady or improved from the first five switches to the last five in every run. Software-rendered Chromium still showed long frames. Physical-device performance review is pending.
+
+All 14 Node tests passed, including 38 money-math checks. Chromium verified pointer, touch and keyboard origins, chart colors, scroll position, unsaved inputs, theme persistence, reduced motion and the immediate fallback. A Chromium standalone app window upgraded from the v94 service worker to v95 and preserved its sample ledger through offline theme changes and reopening.
+
 ## v94 liquid theme reveal preview
 
 The `design/liquid-theme-transition` branch starts from the v93 production release at `6d30c31`. The desktop rail, Settings and Quick settings reveal the new theme with an 880 ms liquid edge from the activation point. Keyboard activation starts at the control center. Theme switching updates the Insights chart palette in place and preserves open editors, draft values and scroll position. Reduced motion and unsupported browsers use an immediate theme change.
 
-All 14 Node tests passed, including 38 money-math checks. Chromium verified both transition directions at 1440, 390 and 320 px, including intermediate frames, rapid activation, chart state, drafts and preference persistence. A canvas pixel check verified that Insights bars use the target theme's color during the reveal. A Chromium standalone app window upgraded from the v93 service worker to v94, switched themes in both directions offline and reopened with its theme preference and sample ledger intact. Physical-device review is pending.
+All 14 Node tests passed, including 38 money-math checks. Chromium verified both transition directions at 1440, 390 and 320 px, including intermediate frames, rapid activation, chart state, drafts and preference persistence. A canvas pixel check verified that Insights bars use the target theme's color during the reveal. A Chromium standalone app window upgraded from the v93 service worker to v94, switched themes in both directions offline and reopened with its theme preference and sample ledger intact.
 
 ## v93 popovers and dialogs release
 

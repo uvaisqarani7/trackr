@@ -206,6 +206,7 @@
   let goals = [];
   let accounts = defaultAccounts();
   let charts = { weekTrend:null };
+  let trendPaletteTheme;
   let currentReport = null;
   let editingId = null, entryAtOpen = null;
   let editingDebtId = null;
@@ -1296,6 +1297,7 @@
     if (previous !== destination) {
       previous?.classList.remove('active');
       destination.classList.add('active');
+      if(tabName === 'insights') updateTrendChartTheme();
     }
     if (tabName === 'more') {
       document.getElementById('more-menu').classList.toggle('active', !section);
@@ -1968,7 +1970,8 @@
 
   function updateTrendChartTheme(){
     const chart = charts.weekTrend;
-    if(!chart) return;
+    const theme = document.documentElement.dataset.theme;
+    if(!chart || trendPaletteTheme === theme || !document.getElementById('view-insights').classList.contains('active')) return;
     const {gridColor, tickColor, creditColor, debitColor, ink, surface} = trendChartPalette(chart.canvas);
     chart.data.datasets[0].backgroundColor = creditColor;
     chart.data.datasets[1].backgroundColor = debitColor;
@@ -1981,6 +1984,7 @@
     chart.options.scales.y.ticks.color = chart.options.scales.x.ticks.color = tickColor;
     // The theme mode updates shared bar colors synchronously. Chart.js skips shared options in none mode.
     chart.stop().update('theme');
+    trendPaletteTheme = theme;
   }
 
   function renderTrendChart(){
@@ -2031,6 +2035,7 @@
           }
         }
       });
+      trendPaletteTheme = document.documentElement.dataset.theme;
     }
   }
 
@@ -4890,33 +4895,61 @@
   function liquidThemeFrames(x, y) {
     const width = window.innerWidth;
     const height = window.innerHeight;
+    x = Math.max(0, Math.min(width, x));
+    y = Math.max(0, Math.min(height, y));
     const heading = Math.atan2(height / 2 - y, width / 2 - x);
-    const corners = [[0, 0], [width, 0], [width, height], [0, height]];
-    const reach = Math.max(...corners.map(([cx, cy]) => {
+    // Bound the mask's raster area, with room beyond the viewport for the curved edge.
+    const pad = Math.ceil(Math.min(width, height) * .14);
+    const left = -pad, top = -pad, right = width + pad, bottom = height + pad;
+    const corners = [[left, top], [right, top], [right, bottom], [left, bottom]];
+    const reach = Math.max(...[[0, 0], [width, 0], [width, height], [0, height]].map(([cx, cy]) => {
       const dx = cx - x;
       const dy = cy - y;
       return Math.hypot(dx, dy) / liquidShapeRadius(Math.atan2(dy, dx) - heading, 1);
     })) * 1.05;
-
-    return [0, .25, .5, .75, 1].map(progress => {
+    const fullTurn = 2 * Math.PI;
+    const angles = Array.from({length: 12}, (_, index) => index * Math.PI / 6);
+    for(const [cx, cy] of corners){
+      angles.push((Math.atan2(cy - y, cx - x) - heading + fullTurn) % fullTurn);
+    }
+    const rays = angles.sort((a, b) => a - b).map(angle => {
+      const vx = Math.cos(angle + heading);
+      const vy = Math.sin(angle + heading);
+      const edgeX = vx < 0 ? x - left : right - x;
+      const edgeY = vy < 0 ? y - top : bottom - y;
+      const limit = Math.min(edgeX / Math.abs(vx), edgeY / Math.abs(vy));
+      return {angle, vx, vy, limit};
+    });
+    const pair = ([px, py]) => `${Math.max(left, Math.min(right, px)).toFixed(2)} ${Math.max(top, Math.min(bottom, py)).toFixed(2)}`;
+    const viewport = `M 0 0 H ${width} V ${height} H 0 Z`;
+    const wrap = index => (index + rays.length) % rays.length;
+    const angleBetween = (from, to) => (rays[wrap(to)].angle - rays[wrap(from)].angle + fullTurn) % fullTurn;
+    const bounds = [[left, right], [top, bottom]];
+    return [0, .125, .25, .375, .5, .625, .75, .875, 1].map(progress => {
       const size = 3 + (reach - 3) * progress;
-      const points = Array.from({length: 12}, (_, index) => {
-        const angle = index * Math.PI / 6;
-        const radius = size * liquidShapeRadius(angle, progress);
-        return [x + radius * Math.cos(angle + heading), y + radius * Math.sin(angle + heading)];
+      const points = rays.map(({angle, vx, vy, limit}) => {
+        const radius = Math.min(limit, size * liquidShapeRadius(angle, progress));
+        return [x + radius * vx, y + radius * vy];
       });
-      const at = index => points[(index + points.length) % points.length];
-      const pair = point => point.map(value => value.toFixed(2)).join(' ');
+      const at = index => points[wrap(index)];
       // Keep the same cubic segments in every keyframe so the browser can interpolate the edge.
       const curves = points.map((start, index) => {
         const end = at(index + 1);
+        const sameEdge = bounds.some((edges, axis) => Math.abs(start[axis] - end[axis]) < .001 &&
+          edges.some(edge => Math.abs(start[axis] - edge) < .001));
+        if(sameEdge){
+          return `C ${pair(start)} ${pair(end)} ${pair(end)}`;
+        }
         const before = at(index - 1);
         const after = at(index + 2);
-        const control = start.map((value, axis) => value + (end[axis] - before[axis]) / 6);
-        const nextControl = end.map((value, axis) => value - (after[axis] - start[axis]) / 6);
+        const sweep = angleBetween(index, index + 1) / 3;
+        const startWeight = sweep / angleBetween(index - 1, index + 1);
+        const endWeight = sweep / angleBetween(index, index + 2);
+        const control = start.map((value, axis) => value + (end[axis] - before[axis]) * startWeight);
+        const nextControl = end.map((value, axis) => value - (after[axis] - start[axis]) * endWeight);
         return `C ${pair(control)} ${pair(nextControl)} ${pair(end)}`;
       });
-      return {clipPath: `path("M ${pair(points[0])} ${curves.join(' ')} Z")`};
+      return {clipPath: `path(evenodd, "${viewport} M ${pair(points[0])} ${curves.join(' ')} Z")`};
     });
   }
 
@@ -4942,23 +4975,27 @@
       updateTrendChartTheme();
     };
     const root = document.documentElement;
-    const pseudoElement = '::view-transition-new(root)';
+    const pseudoElement = '::view-transition-old(root)';
     if(reduceThemeMotion.matches || !document.startViewTransition || !root.animate ||
         !window.KeyframeEffect || !('pseudoElement' in KeyframeEffect.prototype) ||
-        !CSS.supports('clip-path', 'path("M 0 0 L 1 0 L 1 1 Z")')){
+        !CSS.supports('clip-path', 'path(evenodd, "M 0 0 L 1 0 L 1 1 Z")')){
       paint();
       return;
     }
     const frames = liquidThemeFrames(x, y);
-    root.style.setProperty('--theme-reveal-start', frames[0].clipPath);
-    root.classList.add('theme-revealing');
+    let animation;
     const finish = () => {
+      animation?.cancel();
       root.classList.remove('theme-revealing');
-      root.style.removeProperty('--theme-reveal-start');
       appearanceTransition = null;
     };
     try {
-      appearanceTransition = document.startViewTransition(paint);
+      appearanceTransition = document.startViewTransition(() => {
+        // Keep the old snapshot and reveal the live page through it. Set the capture mode
+        // before the chart reads the new theme so both changes share one style update.
+        root.classList.add('theme-revealing');
+        paint();
+      });
     } catch {
       finish();
       paint();
@@ -4966,8 +5003,9 @@
     }
     const transition = appearanceTransition;
     transition.ready.then(() => {
+      if(appearanceTransition !== transition) return;
       try {
-        const animation = root.animate(frames, {
+        animation = root.animate(frames, {
           pseudoElement, duration: 880, easing: 'cubic-bezier(.42, 0, .37, 1)', fill: 'both'
         });
         if(animation.effect?.pseudoElement !== pseudoElement){
