@@ -16,7 +16,7 @@ const CORE_ASSETS = {
   'js/overview.js': 'sha256-sR8JxqnDCLbD+nOM0F6hylrLReRs0oN78YEUFyGQG5Y=',
   'js/form-pickers.js': 'sha256-06Za/7bgRypz7lUAVA6WYh0pwY3FAF3KygiXIilZnVA=',
   'js/interactions.js': 'sha256-v+q962cIdBWODzj//JKeJ1bBL4TfqgG5EgA0rqIkS0E=',
-  'js/app.js': 'sha256-Wpw/BcwWZD5AfCWHh9beTcmcfoCV6UcfWKMaxEVf+ZQ='
+  'js/app.js': 'sha256-4tdl4MNhNoCbxDNvsOgDufdumHzJvvUgeCBD1LBdYTY='
 };
 const OPTIONAL_FILES = ['fonts/outfit-variable.woff2', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 const scope = self.registration.scope;

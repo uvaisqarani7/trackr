@@ -1979,7 +1979,8 @@
     chart.options.scales.y.grid.color = gridColor;
     chart.options.scales.x.border.color = gridColor;
     chart.options.scales.y.ticks.color = chart.options.scales.x.ticks.color = tickColor;
-    chart.stop().update('none');
+    // The theme mode updates shared bar colors synchronously. Chart.js skips shared options in none mode.
+    chart.stop().update('theme');
   }
 
   function renderTrendChart(){
@@ -2012,6 +2013,7 @@
           responsive:true,
           maintainAspectRatio:false,
           animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? false : {duration:350},
+          transitions:{theme:{animation:{duration:0}}},
           elements:{bar:{borderRadius:7}},
           datasets:{bar:{maxBarThickness:18}},
           interaction:{mode:'index', intersect:false},
