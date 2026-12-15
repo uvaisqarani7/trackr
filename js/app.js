@@ -4892,9 +4892,7 @@
     return 1 + curve * (1.1 - .45 * progress);
   }
 
-  function liquidThemeFrames(x, y) {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+  function liquidThemeFrames(x, y, width = window.innerWidth, height = window.innerHeight) {
     x = Math.max(0, Math.min(width, x));
     y = Math.max(0, Math.min(height, y));
     const heading = Math.atan2(height / 2 - y, width / 2 - x);
@@ -4975,24 +4973,33 @@
       updateTrendChartTheme();
     };
     const root = document.documentElement;
-    const pseudoElement = '::view-transition-old(root)';
+    const captureShell = !desktopMql.matches;
+    const pseudoElement = captureShell
+      ? '::view-transition-image-pair(trackr-shell)'
+      : '::view-transition-old(root)';
     if(reduceThemeMotion.matches || !document.startViewTransition || !root.animate ||
         !window.KeyframeEffect || !('pseudoElement' in KeyframeEffect.prototype) ||
         !CSS.supports('clip-path', 'path(evenodd, "M 0 0 L 1 0 L 1 1 Z")')){
       paint();
       return;
     }
-    const frames = liquidThemeFrames(x, y);
+    let frames = captureShell ? null : liquidThemeFrames(x, y);
     let animation;
     const finish = () => {
       animation?.cancel();
-      root.classList.remove('theme-revealing');
+      root.classList.remove('theme-capture-shell', 'theme-revealing');
       appearanceTransition = null;
     };
     try {
+      if(captureShell) root.classList.add('theme-capture-shell');
       appearanceTransition = document.startViewTransition(() => {
         // Keep the old snapshot and reveal the live page through it. Set the capture mode
         // before the chart reads the new theme so both changes share one style update.
+        if(captureShell){
+          const shell = document.body.getBoundingClientRect();
+          frames = liquidThemeFrames(x - shell.left, y - shell.top, shell.width, shell.height);
+          root.classList.remove('theme-capture-shell');
+        }
         root.classList.add('theme-revealing');
         paint();
       });

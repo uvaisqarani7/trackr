@@ -637,10 +637,13 @@ body #auth-overlay {
   #view-home.active :is(.overview-upcoming,.overview-goal,.overview-cash) { animation-delay: .04s; }
   .plot-line { stroke-dasharray: 1; animation: chart-draw .42s ease-out; }
 }
-.theme-revealing { view-transition-name: none; }
-.theme-revealing::view-transition-group(root),
-.theme-revealing::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
-.theme-revealing::view-transition-image-pair(root) { isolation: auto; overflow: clip; }
+/* The mobile root snapshot can extend into browser controls. Capture the app shell
+   so the page, dock and mask share the shell's bounds. */
+.theme-capture-shell, .theme-revealing { view-transition-name: none; }
+.theme-capture-shell body { view-transition-name: trackr-shell; }
+.theme-revealing::view-transition-group(*),
+.theme-revealing::view-transition-old(*) { animation: none; mix-blend-mode: normal; }
+.theme-revealing::view-transition-image-pair(*) { isolation: auto; overflow: clip; }
 .theme-revealing::view-transition { pointer-events: none; }
 .theme-revealing :is(.spine button,.picker-trigger,.type-btn,.segmented button,.clickable-row,.icon-btn-sm,.icon-circle,.btn-pill,.panel-link,.calc-key,.theme-toggle) {
   transition-property: transform;

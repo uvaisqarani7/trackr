@@ -1,5 +1,13 @@
 # Trackr progress
 
+## v96 mobile dock theme reveal preview
+
+The owner reported smooth desktop switching in v95 and a split-color dock on mobile. V95 measured its inverse mask against the window and applied it to the browser's root snapshot, which can extend into space for browser controls. A simulated mismatch reproduced the horizontal band through the dock. V96 uses the viewport-height app shell for the outgoing mobile snapshot and clips in shell coordinates. The dock, icons, selection and page share the same 880 ms edge. [PR #94](https://github.com/uvaisqarani7/trackr/pull/94)
+
+Chromium checked intermediate frames in both directions at 320, 390 and 430 px, at two scroll positions, with safe-area insets and with the viewport mismatch. The dock and its surrounding content matched the expected theme on either side of the edge. Eight desktop frames matched v95 pixel for pixel, and the chart state and keyframes matched. Four runs of 20 alternating desktop and mobile switches held a 17 ms 95th-percentile frame interval from the first switch to the twentieth, with no retained effects.
+
+All 14 Node tests passed, including 38 money-math checks. Reduced motion, interrupted transitions, unsaved inputs and theme persistence passed in Chromium. A standalone app window upgraded from v95 to v96 and switched both ways offline with the sample ledger intact. Physical-device review of the mobile correction is pending.
+
 ## v95 liquid theme reveal performance preview
 
 Physical-device testing of v94 found stalls after repeated theme switches. Chromium traced repeated rasterization of a clip path that extended beyond the viewport and showed a finished animation still attached after each switch. V95 bounds the liquid mask, reveals the live page through a single outgoing snapshot, and explicitly releases the animation at completion or cancellation. The reveal keeps its 880 ms timing and activation origin. The existing Insights chart updates its palette when visible and retains its range and legend selection. [PR #94](https://github.com/uvaisqarani7/trackr/pull/94)
