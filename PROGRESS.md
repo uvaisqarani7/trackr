@@ -1,5 +1,29 @@
 # Trackr progress
 
+## Production release v96
+
+The owner approved application revision `9615143` for production after physical-device testing on mobile and desktop. The liquid reveal stayed smooth across repeated switches, and the mobile dock followed the reveal edge. [Trackr production](https://trackr-fgj.pages.dev/)
+
+The owner reported smooth desktop switching in v95 and a split-color dock on mobile. V95 measured its inverse mask against the window and applied it to the browser's root snapshot, which can extend into space for browser controls. A simulated mismatch reproduced the horizontal band through the dock. V96 uses the viewport-height app shell for the outgoing mobile snapshot and clips in shell coordinates. The dock, icons, selection and page share the same 880 ms edge. [PR #94](https://github.com/uvaisqarani7/trackr/pull/94)
+
+Chromium checked intermediate frames in both directions at 320, 390 and 430 px, at two scroll positions, with safe-area insets and with the viewport mismatch. The dock and its surrounding content matched the expected theme on either side of the edge. Eight desktop frames matched v95 pixel for pixel, and the chart state and keyframes matched. Four runs of 20 alternating desktop and mobile switches held a 17 ms 95th-percentile frame interval from the first switch to the twentieth, with no retained effects.
+
+All 14 Node tests passed, including 38 money-math checks. Reduced motion, interrupted transitions, unsaved inputs and theme persistence passed in Chromium. Chromium standalone app windows upgraded from the v93 production build and the v95 preview to v96, switched both ways offline and kept their sample ledgers intact.
+
+## v95 liquid theme reveal performance preview
+
+Physical-device testing of v94 found stalls after repeated theme switches. Chromium traced repeated rasterization of a clip path that extended beyond the viewport and showed a finished animation still attached after each switch. V95 bounds the liquid mask, reveals the live page through a single outgoing snapshot, and explicitly releases the animation at completion or cancellation. The reveal keeps its 880 ms timing and activation origin. The existing Insights chart updates its palette when visible and retains its range and legend selection. [PR #94](https://github.com/uvaisqarani7/trackr/pull/94)
+
+Chromium completed four runs of 20 alternating switches at 1440 × 900 and 390 × 844. Each size covered normal pacing and rapid repeat inputs. The first and twentieth reveals showed the liquid edge in intermediate frames, and every completed switch released its effect. The median of the per-switch 95th-percentile frame intervals held steady or improved from the first five switches to the last five in every run. Software-rendered Chromium still showed long frames.
+
+All 14 Node tests passed, including 38 money-math checks. Chromium verified pointer, touch and keyboard origins, chart colors, scroll position, unsaved inputs, theme persistence, reduced motion and the immediate fallback. A Chromium standalone app window upgraded from the v94 service worker to v95 and preserved its sample ledger through offline theme changes and reopening.
+
+## v94 liquid theme reveal preview
+
+The `design/liquid-theme-transition` branch starts from the v93 production release at `6d30c31`. The desktop rail, Settings and Quick settings reveal the new theme with an 880 ms liquid edge from the activation point. Keyboard activation starts at the control center. Theme switching updates the Insights chart palette in place and preserves open editors, draft values and scroll position. Reduced motion and unsupported browsers use an immediate theme change.
+
+All 14 Node tests passed, including 38 money-math checks. Chromium verified both transition directions at 1440, 390 and 320 px, including intermediate frames, rapid activation, chart state, drafts and preference persistence. A canvas pixel check verified that Insights bars use the target theme's color during the reveal. A Chromium standalone app window upgraded from the v93 service worker to v94, switched themes in both directions offline and reopened with its theme preference and sample ledger intact.
+
 ## v93 popovers and dialogs release
 
 The v93 application revision `0483a8d` builds on the approved v92 baseline at `c4b8a27`. The bell, Account and Quick settings open anchored panels. The notification list keeps its alert groups and dismissal rules, and its rows link to the related sections. Shared confirmations cover deletion, backup replacement and other destructive actions, with a safe Cancel and focus return. The existing service-worker update notice offers Later and Update now and checks for drafts and pending writes before activation and reload. [PR #93](https://github.com/uvaisqarani7/trackr/pull/93)

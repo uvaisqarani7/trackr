@@ -609,7 +609,6 @@ body #auth-overlay {
 }
 @keyframes card-arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
 @keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes theme-reveal { from { clip-path: circle(0px at var(--reveal-x) var(--reveal-y)); } to { clip-path: circle(var(--reveal-radius) at var(--reveal-x) var(--reveal-y)); } }
 @keyframes rail-icon-lift {
   0%, 100% { transform: none; }
   35% { transform: translateY(-1px) rotate(-9deg); }
@@ -637,8 +636,17 @@ body #auth-overlay {
   #view-home.active .overview-grid > .card { animation: card-arrive .28s cubic-bezier(.2,.7,.2,1) both; }
   #view-home.active :is(.overview-upcoming,.overview-goal,.overview-cash) { animation-delay: .04s; }
   .plot-line { stroke-dasharray: 1; animation: chart-draw .42s ease-out; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-  ::view-transition-new(root) { animation: theme-reveal .39s cubic-bezier(.2,.7,.2,1) both; }
+}
+/* The mobile root snapshot can extend into browser controls. Capture the app shell
+   so the page, dock and mask share the shell's bounds. */
+.theme-capture-shell, .theme-revealing { view-transition-name: none; }
+.theme-capture-shell body { view-transition-name: trackr-shell; }
+.theme-revealing::view-transition-group(*),
+.theme-revealing::view-transition-old(*) { animation: none; mix-blend-mode: normal; }
+.theme-revealing::view-transition-image-pair(*) { isolation: auto; overflow: clip; }
+.theme-revealing::view-transition { pointer-events: none; }
+.theme-revealing :is(.spine button,.picker-trigger,.type-btn,.segmented button,.clickable-row,.icon-btn-sm,.icon-circle,.btn-pill,.panel-link,.calc-key,.theme-toggle) {
+  transition-property: transform;
 }
 @media (min-width: 781px) and (prefers-reduced-motion: no-preference) {
   body .spine { transition: width .25s cubic-bezier(.22,.78,.2,1); }

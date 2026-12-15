@@ -206,6 +206,7 @@
   let goals = [];
   let accounts = defaultAccounts();
   let charts = { weekTrend:null };
+  let trendPaletteTheme;
   let currentReport = null;
   let editingId = null, entryAtOpen = null;
   let editingDebtId = null;
@@ -1296,6 +1297,7 @@
     if (previous !== destination) {
       previous?.classList.remove('active');
       destination.classList.add('active');
+      if(tabName === 'insights') updateTrendChartTheme();
     }
     if (tabName === 'more') {
       document.getElementById('more-menu').classList.toggle('active', !section);
@@ -1956,6 +1958,35 @@
       list.appendChild(row);
     });
   }
+  function trendChartPalette(canvas){
+    const palette = getComputedStyle(canvas);
+    const color = token => palette.getPropertyValue(token).trim();
+    return {
+      gridColor: color('--trend-grid'), tickColor: color('--trend-text'),
+      creditColor: color('--trend-credit'), debitColor: color('--trend-debit'),
+      ink: color('--ink'), surface: color('--card')
+    };
+  }
+
+  function updateTrendChartTheme(){
+    const chart = charts.weekTrend;
+    const theme = document.documentElement.dataset.theme;
+    if(!chart || trendPaletteTheme === theme || !document.getElementById('view-insights').classList.contains('active')) return;
+    const {gridColor, tickColor, creditColor, debitColor, ink, surface} = trendChartPalette(chart.canvas);
+    chart.data.datasets[0].backgroundColor = creditColor;
+    chart.data.datasets[1].backgroundColor = debitColor;
+    chart.options.plugins.legend.labels.color = tickColor;
+    Object.assign(chart.options.plugins.tooltip, {
+      backgroundColor: surface, borderColor: gridColor, titleColor: ink, bodyColor: ink
+    });
+    chart.options.scales.y.grid.color = gridColor;
+    chart.options.scales.x.border.color = gridColor;
+    chart.options.scales.y.ticks.color = chart.options.scales.x.ticks.color = tickColor;
+    // The theme mode updates shared bar colors synchronously. Chart.js skips shared options in none mode.
+    chart.stop().update('theme');
+    trendPaletteTheme = theme;
+  }
+
   function renderTrendChart(){
     let labels, incomeData, expenseData;
     if(trendRange==='6m'){
@@ -1974,13 +2005,7 @@
     const canvas = document.getElementById('chart-week-trend');
     if(charts.weekTrend) charts.weekTrend.destroy();
     if(window.Chart){
-      const palette = getComputedStyle(canvas);
-      const gridColor = palette.getPropertyValue('--trend-grid').trim();
-      const tickColor = palette.getPropertyValue('--trend-text').trim();
-      const creditColor = palette.getPropertyValue('--trend-credit').trim();
-      const debitColor = palette.getPropertyValue('--trend-debit').trim();
-      const ink = palette.getPropertyValue('--ink').trim();
-      const surface = palette.getPropertyValue('--card').trim();
+      const {gridColor, tickColor, creditColor, debitColor, ink, surface} = trendChartPalette(canvas);
       const font = {family:'Outfit', size:11};
       charts.weekTrend = new Chart(canvas.getContext('2d'), {
         type:'bar',
@@ -1992,6 +2017,7 @@
           responsive:true,
           maintainAspectRatio:false,
           animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? false : {duration:350},
+          transitions:{theme:{animation:{duration:0}}},
           elements:{bar:{borderRadius:7}},
           datasets:{bar:{maxBarThickness:18}},
           interaction:{mode:'index', intersect:false},
@@ -2009,6 +2035,7 @@
           }
         }
       });
+      trendPaletteTheme = document.documentElement.dataset.theme;
     }
   }
 
@@ -4858,28 +4885,145 @@
       theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
   }
 
+  function liquidShapeRadius(angle, progress) {
+    const drift = 1.6 * progress;
+    const curve = .12 * Math.cos(angle) + .09 * Math.cos(2 * angle + .5 - drift / 2)
+      + .105 * Math.cos(3 * angle - .75 + drift);
+    return 1 + curve * (1.1 - .45 * progress);
+  }
+
+  function liquidThemeFrames(x, y, width = window.innerWidth, height = window.innerHeight) {
+    x = Math.max(0, Math.min(width, x));
+    y = Math.max(0, Math.min(height, y));
+    const heading = Math.atan2(height / 2 - y, width / 2 - x);
+    // Bound the mask's raster area, with room beyond the viewport for the curved edge.
+    const pad = Math.ceil(Math.min(width, height) * .14);
+    const left = -pad, top = -pad, right = width + pad, bottom = height + pad;
+    const corners = [[left, top], [right, top], [right, bottom], [left, bottom]];
+    const reach = Math.max(...[[0, 0], [width, 0], [width, height], [0, height]].map(([cx, cy]) => {
+      const dx = cx - x;
+      const dy = cy - y;
+      return Math.hypot(dx, dy) / liquidShapeRadius(Math.atan2(dy, dx) - heading, 1);
+    })) * 1.05;
+    const fullTurn = 2 * Math.PI;
+    const angles = Array.from({length: 12}, (_, index) => index * Math.PI / 6);
+    for(const [cx, cy] of corners){
+      angles.push((Math.atan2(cy - y, cx - x) - heading + fullTurn) % fullTurn);
+    }
+    const rays = angles.sort((a, b) => a - b).map(angle => {
+      const vx = Math.cos(angle + heading);
+      const vy = Math.sin(angle + heading);
+      const edgeX = vx < 0 ? x - left : right - x;
+      const edgeY = vy < 0 ? y - top : bottom - y;
+      const limit = Math.min(edgeX / Math.abs(vx), edgeY / Math.abs(vy));
+      return {angle, vx, vy, limit};
+    });
+    const pair = ([px, py]) => `${Math.max(left, Math.min(right, px)).toFixed(2)} ${Math.max(top, Math.min(bottom, py)).toFixed(2)}`;
+    const viewport = `M 0 0 H ${width} V ${height} H 0 Z`;
+    const wrap = index => (index + rays.length) % rays.length;
+    const angleBetween = (from, to) => (rays[wrap(to)].angle - rays[wrap(from)].angle + fullTurn) % fullTurn;
+    const bounds = [[left, right], [top, bottom]];
+    return [0, .125, .25, .375, .5, .625, .75, .875, 1].map(progress => {
+      const size = 3 + (reach - 3) * progress;
+      const points = rays.map(({angle, vx, vy, limit}) => {
+        const radius = Math.min(limit, size * liquidShapeRadius(angle, progress));
+        return [x + radius * vx, y + radius * vy];
+      });
+      const at = index => points[wrap(index)];
+      // Keep the same cubic segments in every keyframe so the browser can interpolate the edge.
+      const curves = points.map((start, index) => {
+        const end = at(index + 1);
+        const sameEdge = bounds.some((edges, axis) => Math.abs(start[axis] - end[axis]) < .001 &&
+          edges.some(edge => Math.abs(start[axis] - edge) < .001));
+        if(sameEdge){
+          return `C ${pair(start)} ${pair(end)} ${pair(end)}`;
+        }
+        const before = at(index - 1);
+        const after = at(index + 2);
+        const sweep = angleBetween(index, index + 1) / 3;
+        const startWeight = sweep / angleBetween(index - 1, index + 1);
+        const endWeight = sweep / angleBetween(index, index + 2);
+        const control = start.map((value, axis) => value + (end[axis] - before[axis]) * startWeight);
+        const nextControl = end.map((value, axis) => value - (after[axis] - start[axis]) * endWeight);
+        return `C ${pair(control)} ${pair(nextControl)} ${pair(end)}`;
+      });
+      return {clipPath: `path(evenodd, "${viewport} M ${pair(points[0])} ${curves.join(' ')} Z")`};
+    });
+  }
+
   let appearanceTransition;
-  function changeTheme(theme, trigger) {
-    if (theme === settings.theme) return;
+  const reduceThemeMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  reduceThemeMotion.addEventListener('change', event => {
+    if(event.matches) appearanceTransition?.skipTransition();
+  });
+
+  function changeTheme(theme, event, dismissMenu) {
+    if(theme === settings.theme || appearanceTransition) return;
+    let {clientX: x, clientY: y} = event;
+    if(!event.detail){
+      const trigger = event.currentTarget.getBoundingClientRect();
+      x = trigger.left + trigger.width / 2;
+      y = trigger.top + trigger.height / 2;
+    }
+    dismissMenu?.();
     settings.theme = theme;
     void saveSettings();
     const paint = () => {
       applyTheme(settings.theme);
-      refreshAll();
+      updateTrendChartTheme();
     };
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const root = document.documentElement;
+    const captureShell = !desktopMql.matches;
+    const pseudoElement = captureShell
+      ? '::view-transition-image-pair(trackr-shell)'
+      : '::view-transition-old(root)';
+    if(reduceThemeMotion.matches || !document.startViewTransition || !root.animate ||
+        !window.KeyframeEffect || !('pseudoElement' in KeyframeEffect.prototype) ||
+        !CSS.supports('clip-path', 'path(evenodd, "M 0 0 L 1 0 L 1 1 Z")')){
       paint();
       return;
     }
-    appearanceTransition?.skipTransition();
-    const root = document.documentElement;
-    const rect = trigger.getBoundingClientRect();
-    const x = rect.left + rect.width / 2;
-    const y = rect.top + rect.height / 2;
-    root.style.setProperty('--reveal-x', x + 'px');
-    root.style.setProperty('--reveal-y', y + 'px');
-    root.style.setProperty('--reveal-radius', Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 'px');
-    appearanceTransition = document.startViewTransition(paint);
+    let frames = captureShell ? null : liquidThemeFrames(x, y);
+    let animation;
+    const finish = () => {
+      animation?.cancel();
+      root.classList.remove('theme-capture-shell', 'theme-revealing');
+      appearanceTransition = null;
+    };
+    try {
+      if(captureShell) root.classList.add('theme-capture-shell');
+      appearanceTransition = document.startViewTransition(() => {
+        // Keep the old snapshot and reveal the live page through it. Set the capture mode
+        // before the chart reads the new theme so both changes share one style update.
+        if(captureShell){
+          const shell = document.body.getBoundingClientRect();
+          frames = liquidThemeFrames(x - shell.left, y - shell.top, shell.width, shell.height);
+          root.classList.remove('theme-capture-shell');
+        }
+        root.classList.add('theme-revealing');
+        paint();
+      });
+    } catch {
+      finish();
+      paint();
+      return;
+    }
+    const transition = appearanceTransition;
+    transition.ready.then(() => {
+      if(appearanceTransition !== transition) return;
+      try {
+        animation = root.animate(frames, {
+          pseudoElement, duration: 880, easing: 'cubic-bezier(.42, 0, .37, 1)', fill: 'both'
+        });
+        if(animation.effect?.pseudoElement !== pseudoElement){
+          animation.cancel();
+          transition.skipTransition();
+        }
+      } catch {
+        transition.skipTransition();
+      }
+    }, () => {});
+    transition.finished.then(finish, finish);
   }
 
   /* ---------- Privacy: Hide Balances ---------- */
@@ -6664,9 +6808,8 @@
       handleAccountAction();
     });
     document.getElementById('open-full-settings-btn').addEventListener('click', () => goToPopoverTarget('more', 'settings'));
-    document.getElementById('quick-theme-btn').addEventListener('click', () => {
-      interactions.closePopover(true);
-      changeTheme(settings.theme === 'dark' ? 'light' : 'dark', document.getElementById('settings-btn'));
+    document.getElementById('quick-theme-btn').addEventListener('click', event => {
+      changeTheme(settings.theme === 'dark' ? 'light' : 'dark', event, () => interactions.closePopover(true));
     });
     document.getElementById('backup-nag-now-btn').addEventListener('click', downloadBackup);
     document.getElementById('backup-nag-later-btn').addEventListener('click', dismissBackupNag);
@@ -6792,10 +6935,10 @@
     });
 
     document.querySelectorAll('#theme-select [data-theme-choice]').forEach(button => {
-      button.addEventListener('click', () => changeTheme(button.dataset.themeChoice, button));
+      button.addEventListener('click', event => changeTheme(button.dataset.themeChoice, event));
     });
     const themeButton = document.getElementById('rail-theme');
-    themeButton.addEventListener('click', () => changeTheme(settings.theme === 'dark' ? 'light' : 'dark', themeButton));
+    themeButton.addEventListener('click', event => changeTheme(settings.theme === 'dark' ? 'light' : 'dark', event));
 
     document.getElementById('show-networth-toggle').addEventListener('click', async ()=>{
       settings.showNetWorth = settings.showNetWorth===false ? true : false;
