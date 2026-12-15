@@ -1,6 +1,7 @@
 (function(){
   "use strict";
   const interactions = window.trackrInteractions;
+  const {normalizeTheme, syncThemeColor} = window.trackrAppearance;
 
   function showNotice(message, title = 'Trackr'){
     return interactions.ask({title, message, action:'OK', notice:true});
@@ -1524,7 +1525,7 @@
   // Same fade-transition pattern as showOverlay/hideOverlay above (same .open class, same
   // OVERLAY_ANIM_MS timing), generalized for elements that were previously just raw
   // style.display toggles with no transition at all (auth/PIN-lock overlays, banners, the
-  // initial loading screen). Idempotent - safe to call from a render loop (e.g. renderBackupNag,
+  // initial loading screen). Idempotent - safe to call from a render loop (e.g. opening the backup reminder,
   // or showPinOverlay across mode changes while the overlay stays open) without re-triggering
   // the animation if the element is already in its target state.
   function animateIn(el, displayValue){
@@ -3718,6 +3719,7 @@
   }
   const BACKUP_NAG_AFTER_DAYS = 30;
   const BACKUP_NAG_SNOOZE_DAYS = 7;
+  let backupNagExit;
   function shouldShowBackupNag(){
     if(transactions.length===0 && debts.length===0 && receivables.length===0 && goals.length===0) return false;
     const daysSince = (iso)=> Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
@@ -3725,9 +3727,50 @@
     if(!settings.lastBackupAt) return true;
     return daysSince(settings.lastBackupAt) > BACKUP_NAG_AFTER_DAYS;
   }
+  function collapseBackupNag(banner){
+    if(banner.style.display === 'none' || backupNagExit) return;
+    banner.inert = true;
+    const hide = () => {
+      banner.style.display = 'none';
+      banner.classList.remove('open', 'collapsing');
+    };
+    const height = banner.getBoundingClientRect().height;
+    if(!height || reducedMotion.matches || !banner.animate){
+      hide();
+      return;
+    }
+    const {paddingTop, paddingBottom, borderTopWidth, borderBottomWidth, marginBottom, opacity} = getComputedStyle(banner);
+    const contentHeight = height - [paddingTop, paddingBottom, borderTopWidth, borderBottomWidth]
+      .reduce((total, space) => total + parseFloat(space), 0);
+    // Fade while removing padding and the gap so the text has room until it is invisible.
+    const fadeOffset = 1 - contentHeight / (height + parseFloat(marginBottom));
+    const empty = {height:'0px', paddingTop:'0px', paddingBottom:'0px', borderTopWidth:'0px',
+      borderBottomWidth:'0px', marginBottom:'0px', opacity:0};
+    banner.classList.add('collapsing');
+    const animation = banner.animate([
+      {height:height + 'px', paddingTop, paddingBottom, borderTopWidth, borderBottomWidth, marginBottom, opacity},
+      {...empty, height:contentHeight + 'px', offset:fadeOffset},
+      empty
+    ], {duration:400, easing:'cubic-bezier(.35,.15,.48,1)', fill:'forwards'});
+    backupNagExit = animation;
+    const finish = () => {
+      if(backupNagExit !== animation) return;
+      hide();
+      animation.cancel();
+      backupNagExit = null;
+    };
+    animation.finished.then(finish, finish);
+  }
   function renderBackupNag(){
     const banner = document.getElementById('backup-nag-banner'); if(!banner) return;
-    if(!shouldShowBackupNag()){ animateOut(banner); return; }
+    if(!shouldShowBackupNag()){ collapseBackupNag(banner); return; }
+    if(backupNagExit){
+      const exit = backupNagExit;
+      backupNagExit = null;
+      exit.cancel();
+      banner.classList.remove('collapsing');
+    }
+    banner.inert = false;
     animateIn(banner, 'block');
     const text = document.getElementById('backup-nag-text');
     if(currentUser){
@@ -4867,15 +4910,11 @@
     renderDesktopExtras();
   }
 
-  function normalizeTheme(theme) {
-    const darkPresets = ['dark', 'crimson', 'black', 'webline', 'sunset', 'mounty', 'reddy'];
-    return darkPresets.includes(theme) ? 'dark' : 'light';
-  }
-
   function applyTheme(preference) {
     const theme = normalizeTheme(preference);
-    document.documentElement.dataset.theme = document.body.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0f0f11' : '#f3f3f4';
+    const root = document.documentElement;
+    root.dataset.theme = document.body.dataset.theme = theme;
+    if(!root.classList.contains('theme-revealing')) syncThemeColor(theme);
     for (const button of document.querySelectorAll('#theme-select [data-theme-choice]')) {
       const active = button.dataset.themeChoice === theme;
       button.classList.toggle('active', active);
@@ -4951,10 +4990,61 @@
     });
   }
 
+  const themeRevealDuration = 880;
+  const themeRevealEase = [.42, 0, .37, 1];
+
+  function liquidThemeTopTime(frames, width) {
+    if(!window.Path2D || width <= 1) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d');
+    if(!context) return null;
+
+    // Sample the same interpolated cutout the mobile snapshot uses. The native bar
+    // has a single color, so wait for the new theme to span the top row.
+    const coordinate = /-?\d+(?:\.\d+)?/g;
+    const paths = frames.map(frame => frame.clipPath.split('"')[1]);
+    const coordinates = paths.map(path => path.match(coordinate).map(Number));
+    const topRow = Array.from({length:17}, (_, index) => .5 + (width - 1) * index / 16);
+    function coversTop(progress) {
+      const keyframe = progress * (paths.length - 1);
+      const index = Math.min(Math.floor(keyframe), paths.length - 2);
+      const from = coordinates[index], to = coordinates[index + 1];
+      const fraction = keyframe - index;
+      let point = 0;
+      const path = new Path2D(paths[0].replace(coordinate, () => {
+        const value = from[point] + (to[point] - from[point]) * fraction;
+        point++;
+        return value;
+      }));
+      return topRow.every(x => !context.isPointInPath(path, x, .5, 'evenodd'));
+    }
+    if(!coversTop(1)) return null;
+    let before = 0, after = 1;
+    for(let step = 0; step < 10; step++){
+      const middle = (before + after) / 2;
+      if(coversTop(middle)) after = middle;
+      else before = middle;
+    }
+
+    // Convert the eased keyframe progress back to the animation's elapsed time.
+    const [x1, y1, x2, y2] = themeRevealEase;
+    const bezier = (t, a, b) => 3 * (1 - t) * t * ((1 - t) * a + t * b) + t ** 3;
+    let low = 0, high = 1;
+    for(let step = 0; step < 10; step++){
+      const middle = (low + high) / 2;
+      if(bezier(middle, y1, y2) < after) low = middle;
+      else high = middle;
+    }
+    return bezier(high, x1, x2) * themeRevealDuration;
+  }
+
   let appearanceTransition;
-  const reduceThemeMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  reduceThemeMotion.addEventListener('change', event => {
-    if(event.matches) appearanceTransition?.skipTransition();
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  reducedMotion.addEventListener('change', event => {
+    if(!event.matches) return;
+    appearanceTransition?.skipTransition();
+    backupNagExit?.finish();
   });
 
   function changeTheme(theme, event, dismissMenu) {
@@ -4977,17 +5067,22 @@
     const pseudoElement = captureShell
       ? '::view-transition-image-pair(trackr-shell)'
       : '::view-transition-old(root)';
-    if(reduceThemeMotion.matches || !document.startViewTransition || !root.animate ||
+    if(reducedMotion.matches || !document.startViewTransition || !root.animate ||
         !window.KeyframeEffect || !('pseudoElement' in KeyframeEffect.prototype) ||
         !CSS.supports('clip-path', 'path(evenodd, "M 0 0 L 1 0 L 1 1 Z")')){
       paint();
       return;
     }
     let frames = captureShell ? null : liquidThemeFrames(x, y);
+    let shellWidth;
     let animation;
+    let themeColorTimer;
     const finish = () => {
+      clearTimeout(themeColorTimer);
       animation?.cancel();
       root.classList.remove('theme-capture-shell', 'theme-revealing');
+      // Settle the color even if the reveal was skipped or could not be timed.
+      syncThemeColor(root.dataset.theme);
       appearanceTransition = null;
     };
     try {
@@ -4997,6 +5092,7 @@
         // before the chart reads the new theme so both changes share one style update.
         if(captureShell){
           const shell = document.body.getBoundingClientRect();
+          shellWidth = shell.width;
           frames = liquidThemeFrames(x - shell.left, y - shell.top, shell.width, shell.height);
           root.classList.remove('theme-capture-shell');
         }
@@ -5013,15 +5109,38 @@
       if(appearanceTransition !== transition) return;
       try {
         animation = root.animate(frames, {
-          pseudoElement, duration: 880, easing: 'cubic-bezier(.42, 0, .37, 1)', fill: 'both'
+          pseudoElement, duration:themeRevealDuration,
+          easing:`cubic-bezier(${themeRevealEase.join(', ')})`, fill:'both'
         });
         if(animation.effect?.pseudoElement !== pseudoElement){
           animation.cancel();
           transition.skipTransition();
+          return;
         }
       } catch {
         transition.skipTransition();
+        return;
       }
+      if(!captureShell) return;
+      let topTime;
+      try {
+        topTime = liquidThemeTopTime(frames, shellWidth);
+      } catch {
+        return;
+      }
+      if(topTime === null) return;
+      // Ask for the color one frame ahead to allow for the native repaint.
+      const requestTime = Math.max(0, topTime - 1000 / 60);
+      const requestColor = () => {
+        if(appearanceTransition !== transition || animation.playState !== 'running') return;
+        const remaining = requestTime - animation.currentTime;
+        if(remaining > 0){
+          themeColorTimer = setTimeout(requestColor, Math.max(4, remaining));
+        } else {
+          syncThemeColor(root.dataset.theme);
+        }
+      };
+      animation.ready.then(requestColor, () => {});
     }, () => {});
     transition.finished.then(finish, finish);
   }

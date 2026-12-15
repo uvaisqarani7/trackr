@@ -1,5 +1,27 @@
 # Trackr progress
 
+## v98 release
+
+The owner approved application revision `3f07cdb` after all five physical-device checks passed on mobile and desktop. The approval covers the Backup Reminder dismissal and liquid theme animation. The owner accepted a minor timing mismatch between the reveal and the native Android PWA status bar repaint for v98 and will revisit it during Android APK development.
+
+The owner approved the v97 Backup Reminder dismissal on physical devices. The Android recording showed the status bar changing about 450–470 ms after the liquid covered nearly all of the app's top row on three consecutive switches. V97 waited for the entire reveal to finish before changing `theme-color`.
+
+V98 reads the existing mobile clip keyframes and uses the reveal's easing to find when the new theme spans the top row. It requests the color about one 60 Hz frame ahead to allow for native repaint. Pending requests are cleared when the reveal ends. Interrupted reveals settle to the applied theme. Desktop keeps its completion timing, and v98 retains the approved Backup Reminder animation. [PR #95](https://github.com/uvaisqarani7/trackr/pull/95)
+
+Chromium checked both theme directions from Quick settings and Settings appearance at 320, 390 and 430 px. Across 48 switches, the metadata changed between 20 ms before and 8 ms after the first sampled full-top frame. Rapid activations, interruption, reduced motion, startup and unavailable animation or geometry passed. Desktop keyframes and timing matched v97.
+
+All 14 Node tests passed, including 38 money-math checks. A Chromium standalone app window upgraded from v97 to v98 and switched themes offline with its sample ledger intact. Backup dismissal and download smoke checks passed.
+
+## v97 backup reminder and status bar preview
+
+V96 faded the Backup Reminder and then removed its full height at once. V97 collapses the card's padding, gap and height over 400 ms while it fades, so the Home cards rise together after Remind Me Later or a backup download. Reduced motion dismisses it immediately. The backup file and reminder timing use the existing logic.
+
+The Android recording showed the native status bar changing during the page reveal. V96 set `theme-color` in the View Transition update callback. The native bar sits outside the page snapshot. V97 reads the saved theme color during startup and keeps the previous color until the 880 ms reveal completes or is skipped. Android and the browser control the native bar and its icon contrast.
+
+Chromium checked both dismissal actions in Light and Dark at desktop and mobile widths, including downloaded backup contents, saved dismissals, reminder timing and reduced motion. Theme checks covered both directions at 320, 390, 430 and 1440 px, including fallback, cancellation and saved startup colors. Twenty alternating switches each on desktop and mobile kept one metadata change per completed reveal and released every effect.
+
+All 14 Node tests passed, including 38 money-math checks. A Chromium standalone app window upgraded from v96 to v97, switched both ways offline and kept its sample ledger.
+
 ## Production release v96
 
 The owner approved application revision `9615143` for production after physical-device testing on mobile and desktop. The liquid reveal stayed smooth across repeated switches, and the mobile dock followed the reveal edge. [Trackr production](https://trackr-fgj.pages.dev/)

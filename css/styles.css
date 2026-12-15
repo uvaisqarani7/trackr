@@ -896,16 +896,13 @@
      One duration+easing (--anim-duration/--anim-ease, defined in :root above), applied via the
      same .open toggle class the search-overlay above already used (see animateIn()/animateOut()
      and showOverlay()/hideOverlay() in js/app.js) - auth (login/signup/forgot/PIN-reset flows),
-     the PIN lock screen, and the backup banner were previously raw style.display
+     and the PIN lock screen were previously raw style.display
      toggles with no transition at all. transform/opacity only, never width/height/top/left. */
   #auth-overlay, #pinlock-overlay{ opacity:0; transition:opacity var(--anim-duration) var(--anim-ease); }
   #auth-overlay.open, #pinlock-overlay.open{ opacity:1; }
-  /* backup-nag-banner is a normal in-flow block, so
-     only opacity is animated - transitioning height/margin to smooth its insertion into the
-     layout would mean animating a layout-triggering property, which is exactly what this
-     standard avoids for performance. */
   #backup-nag-banner{ opacity:0; transition:opacity var(--anim-duration) var(--anim-ease); }
   #backup-nag-banner.open{ opacity:1; }
+  #backup-nag-banner.collapsing{ overflow:clip; transition:none; }
   #loading-overlay{ transition:opacity var(--anim-duration) ease; }
   /* Applied programmatically (reTriggerFade() in js/app.js) to replay this fade whenever a
      view's CONTENT changes without the element's own display toggling doing it automatically -
