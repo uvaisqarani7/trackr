@@ -1,6 +1,8 @@
 # Trackr progress
 
-## v98 mobile status bar timing preview
+## v98 release
+
+The owner approved application revision `3f07cdb` after all five physical-device checks passed on mobile and desktop. The approval covers the Backup Reminder dismissal and liquid theme animation. The owner accepted a minor timing mismatch between the reveal and the native Android PWA status bar repaint for v98 and will revisit it during Android APK development.
 
 The owner approved the v97 Backup Reminder dismissal on physical devices. The Android recording showed the status bar changing about 450–470 ms after the liquid covered nearly all of the app's top row on three consecutive switches. V97 waited for the entire reveal to finish before changing `theme-color`.
 
@@ -8,7 +10,7 @@ V98 reads the existing mobile clip keyframes and uses the reveal's easing to fin
 
 Chromium checked both theme directions from Quick settings and Settings appearance at 320, 390 and 430 px. Across 48 switches, the metadata changed between 20 ms before and 8 ms after the first sampled full-top frame. Rapid activations, interruption, reduced motion, startup and unavailable animation or geometry passed. Desktop keyframes and timing matched v97.
 
-All 14 Node tests passed, including 38 money-math checks. A Chromium standalone app window upgraded from v97 to v98 and switched themes offline with its sample ledger intact. Backup dismissal and download smoke checks passed. Native repaint timing and icon contrast on installed Android are pending physical-device verification.
+All 14 Node tests passed, including 38 money-math checks. A Chromium standalone app window upgraded from v97 to v98 and switched themes offline with its sample ledger intact. Backup dismissal and download smoke checks passed.
 
 ## v97 backup reminder and status bar preview
 
