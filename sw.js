@@ -1,4 +1,4 @@
-const SW_VERSION = 'v97';
+const SW_VERSION = 'v98';
 const CACHE_NAME = 'trackr-' + SW_VERSION;
 const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
 // Bump the shell version alongside the versioned local asset URLs in index.html.
@@ -16,7 +16,7 @@ const CORE_ASSETS = {
   'js/overview.js': 'sha256-sR8JxqnDCLbD+nOM0F6hylrLReRs0oN78YEUFyGQG5Y=',
   'js/form-pickers.js': 'sha256-06Za/7bgRypz7lUAVA6WYh0pwY3FAF3KygiXIilZnVA=',
   'js/interactions.js': 'sha256-v+q962cIdBWODzj//JKeJ1bBL4TfqgG5EgA0rqIkS0E=',
-  'js/app.js': 'sha256-qu0Pnjy2n/m5iwbCZSZUThDF7RWVimGdyJnS2iW/bqA='
+  'js/app.js': 'sha256-iQ8rgKnafIwhqOe63321Nh19PETgnOXDFhEQ1sMAHc4='
 };
 const OPTIONAL_FILES = ['fonts/outfit-variable.woff2', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 const scope = self.registration.scope;

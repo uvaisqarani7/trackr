@@ -4990,6 +4990,55 @@
     });
   }
 
+  const themeRevealDuration = 880;
+  const themeRevealEase = [.42, 0, .37, 1];
+
+  function liquidThemeTopTime(frames, width) {
+    if(!window.Path2D || width <= 1) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d');
+    if(!context) return null;
+
+    // Sample the same interpolated cutout the mobile snapshot uses. The native bar
+    // has a single color, so wait for the new theme to span the top row.
+    const coordinate = /-?\d+(?:\.\d+)?/g;
+    const paths = frames.map(frame => frame.clipPath.split('"')[1]);
+    const coordinates = paths.map(path => path.match(coordinate).map(Number));
+    const topRow = Array.from({length:17}, (_, index) => .5 + (width - 1) * index / 16);
+    function coversTop(progress) {
+      const keyframe = progress * (paths.length - 1);
+      const index = Math.min(Math.floor(keyframe), paths.length - 2);
+      const from = coordinates[index], to = coordinates[index + 1];
+      const fraction = keyframe - index;
+      let point = 0;
+      const path = new Path2D(paths[0].replace(coordinate, () => {
+        const value = from[point] + (to[point] - from[point]) * fraction;
+        point++;
+        return value;
+      }));
+      return topRow.every(x => !context.isPointInPath(path, x, .5, 'evenodd'));
+    }
+    if(!coversTop(1)) return null;
+    let before = 0, after = 1;
+    for(let step = 0; step < 10; step++){
+      const middle = (before + after) / 2;
+      if(coversTop(middle)) after = middle;
+      else before = middle;
+    }
+
+    // Convert the eased keyframe progress back to the animation's elapsed time.
+    const [x1, y1, x2, y2] = themeRevealEase;
+    const bezier = (t, a, b) => 3 * (1 - t) * t * ((1 - t) * a + t * b) + t ** 3;
+    let low = 0, high = 1;
+    for(let step = 0; step < 10; step++){
+      const middle = (low + high) / 2;
+      if(bezier(middle, y1, y2) < after) low = middle;
+      else high = middle;
+    }
+    return bezier(high, x1, x2) * themeRevealDuration;
+  }
+
   let appearanceTransition;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   reducedMotion.addEventListener('change', event => {
@@ -5025,11 +5074,14 @@
       return;
     }
     let frames = captureShell ? null : liquidThemeFrames(x, y);
+    let shellWidth;
     let animation;
+    let themeColorTimer;
     const finish = () => {
+      clearTimeout(themeColorTimer);
       animation?.cancel();
       root.classList.remove('theme-capture-shell', 'theme-revealing');
-      // Android draws its status bar outside the page snapshot.
+      // Settle the color even if the reveal was skipped or could not be timed.
       syncThemeColor(root.dataset.theme);
       appearanceTransition = null;
     };
@@ -5040,6 +5092,7 @@
         // before the chart reads the new theme so both changes share one style update.
         if(captureShell){
           const shell = document.body.getBoundingClientRect();
+          shellWidth = shell.width;
           frames = liquidThemeFrames(x - shell.left, y - shell.top, shell.width, shell.height);
           root.classList.remove('theme-capture-shell');
         }
@@ -5056,15 +5109,38 @@
       if(appearanceTransition !== transition) return;
       try {
         animation = root.animate(frames, {
-          pseudoElement, duration: 880, easing: 'cubic-bezier(.42, 0, .37, 1)', fill: 'both'
+          pseudoElement, duration:themeRevealDuration,
+          easing:`cubic-bezier(${themeRevealEase.join(', ')})`, fill:'both'
         });
         if(animation.effect?.pseudoElement !== pseudoElement){
           animation.cancel();
           transition.skipTransition();
+          return;
         }
       } catch {
         transition.skipTransition();
+        return;
       }
+      if(!captureShell) return;
+      let topTime;
+      try {
+        topTime = liquidThemeTopTime(frames, shellWidth);
+      } catch {
+        return;
+      }
+      if(topTime === null) return;
+      // Ask for the color one frame ahead to allow for the native repaint.
+      const requestTime = Math.max(0, topTime - 1000 / 60);
+      const requestColor = () => {
+        if(appearanceTransition !== transition || animation.playState !== 'running') return;
+        const remaining = requestTime - animation.currentTime;
+        if(remaining > 0){
+          themeColorTimer = setTimeout(requestColor, Math.max(4, remaining));
+        } else {
+          syncThemeColor(root.dataset.theme);
+        }
+      };
+      animation.ready.then(requestColor, () => {});
     }, () => {});
     transition.finished.then(finish, finish);
   }
