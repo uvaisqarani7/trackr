@@ -1,6 +1,7 @@
 (function(){
   "use strict";
   const interactions = window.trackrInteractions;
+  const {normalizeTheme, syncThemeColor} = window.trackrAppearance;
 
   function showNotice(message, title = 'Trackr'){
     return interactions.ask({title, message, action:'OK', notice:true});
@@ -1524,7 +1525,7 @@
   // Same fade-transition pattern as showOverlay/hideOverlay above (same .open class, same
   // OVERLAY_ANIM_MS timing), generalized for elements that were previously just raw
   // style.display toggles with no transition at all (auth/PIN-lock overlays, banners, the
-  // initial loading screen). Idempotent - safe to call from a render loop (e.g. renderBackupNag,
+  // initial loading screen). Idempotent - safe to call from a render loop (e.g. opening the backup reminder,
   // or showPinOverlay across mode changes while the overlay stays open) without re-triggering
   // the animation if the element is already in its target state.
   function animateIn(el, displayValue){
@@ -3718,6 +3719,7 @@
   }
   const BACKUP_NAG_AFTER_DAYS = 30;
   const BACKUP_NAG_SNOOZE_DAYS = 7;
+  let backupNagExit;
   function shouldShowBackupNag(){
     if(transactions.length===0 && debts.length===0 && receivables.length===0 && goals.length===0) return false;
     const daysSince = (iso)=> Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
@@ -3725,9 +3727,50 @@
     if(!settings.lastBackupAt) return true;
     return daysSince(settings.lastBackupAt) > BACKUP_NAG_AFTER_DAYS;
   }
+  function collapseBackupNag(banner){
+    if(banner.style.display === 'none' || backupNagExit) return;
+    banner.inert = true;
+    const hide = () => {
+      banner.style.display = 'none';
+      banner.classList.remove('open', 'collapsing');
+    };
+    const height = banner.getBoundingClientRect().height;
+    if(!height || reducedMotion.matches || !banner.animate){
+      hide();
+      return;
+    }
+    const {paddingTop, paddingBottom, borderTopWidth, borderBottomWidth, marginBottom, opacity} = getComputedStyle(banner);
+    const contentHeight = height - [paddingTop, paddingBottom, borderTopWidth, borderBottomWidth]
+      .reduce((total, space) => total + parseFloat(space), 0);
+    // Fade while removing padding and the gap so the text has room until it is invisible.
+    const fadeOffset = 1 - contentHeight / (height + parseFloat(marginBottom));
+    const empty = {height:'0px', paddingTop:'0px', paddingBottom:'0px', borderTopWidth:'0px',
+      borderBottomWidth:'0px', marginBottom:'0px', opacity:0};
+    banner.classList.add('collapsing');
+    const animation = banner.animate([
+      {height:height + 'px', paddingTop, paddingBottom, borderTopWidth, borderBottomWidth, marginBottom, opacity},
+      {...empty, height:contentHeight + 'px', offset:fadeOffset},
+      empty
+    ], {duration:400, easing:'cubic-bezier(.35,.15,.48,1)', fill:'forwards'});
+    backupNagExit = animation;
+    const finish = () => {
+      if(backupNagExit !== animation) return;
+      hide();
+      animation.cancel();
+      backupNagExit = null;
+    };
+    animation.finished.then(finish, finish);
+  }
   function renderBackupNag(){
     const banner = document.getElementById('backup-nag-banner'); if(!banner) return;
-    if(!shouldShowBackupNag()){ animateOut(banner); return; }
+    if(!shouldShowBackupNag()){ collapseBackupNag(banner); return; }
+    if(backupNagExit){
+      const exit = backupNagExit;
+      backupNagExit = null;
+      exit.cancel();
+      banner.classList.remove('collapsing');
+    }
+    banner.inert = false;
     animateIn(banner, 'block');
     const text = document.getElementById('backup-nag-text');
     if(currentUser){
@@ -4867,15 +4910,11 @@
     renderDesktopExtras();
   }
 
-  function normalizeTheme(theme) {
-    const darkPresets = ['dark', 'crimson', 'black', 'webline', 'sunset', 'mounty', 'reddy'];
-    return darkPresets.includes(theme) ? 'dark' : 'light';
-  }
-
   function applyTheme(preference) {
     const theme = normalizeTheme(preference);
-    document.documentElement.dataset.theme = document.body.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0f0f11' : '#f3f3f4';
+    const root = document.documentElement;
+    root.dataset.theme = document.body.dataset.theme = theme;
+    if(!root.classList.contains('theme-revealing')) syncThemeColor(theme);
     for (const button of document.querySelectorAll('#theme-select [data-theme-choice]')) {
       const active = button.dataset.themeChoice === theme;
       button.classList.toggle('active', active);
@@ -4952,9 +4991,11 @@
   }
 
   let appearanceTransition;
-  const reduceThemeMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  reduceThemeMotion.addEventListener('change', event => {
-    if(event.matches) appearanceTransition?.skipTransition();
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  reducedMotion.addEventListener('change', event => {
+    if(!event.matches) return;
+    appearanceTransition?.skipTransition();
+    backupNagExit?.finish();
   });
 
   function changeTheme(theme, event, dismissMenu) {
@@ -4977,7 +5018,7 @@
     const pseudoElement = captureShell
       ? '::view-transition-image-pair(trackr-shell)'
       : '::view-transition-old(root)';
-    if(reduceThemeMotion.matches || !document.startViewTransition || !root.animate ||
+    if(reducedMotion.matches || !document.startViewTransition || !root.animate ||
         !window.KeyframeEffect || !('pseudoElement' in KeyframeEffect.prototype) ||
         !CSS.supports('clip-path', 'path(evenodd, "M 0 0 L 1 0 L 1 1 Z")')){
       paint();
@@ -4988,6 +5029,8 @@
     const finish = () => {
       animation?.cancel();
       root.classList.remove('theme-capture-shell', 'theme-revealing');
+      // Android draws its status bar outside the page snapshot.
+      syncThemeColor(root.dataset.theme);
       appearanceTransition = null;
     };
     try {

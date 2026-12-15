@@ -1,5 +1,15 @@
 # Trackr progress
 
+## v97 backup reminder and status bar preview
+
+V96 faded the Backup Reminder and then removed its full height at once. V97 collapses the card's padding, gap and height over 400 ms while it fades, so the Home cards rise together after Remind Me Later or a backup download. Reduced motion dismisses it immediately. The backup file and reminder timing use the existing logic.
+
+The Android recording showed the native status bar changing during the page reveal. V96 set `theme-color` in the View Transition update callback. The native bar sits outside the page snapshot. V97 reads the saved theme color during startup and keeps the previous color until the 880 ms reveal completes or is skipped. Android and the browser control the native bar and its icon contrast.
+
+Chromium checked both dismissal actions in Light and Dark at desktop and mobile widths, including downloaded backup contents, saved dismissals, reminder timing and reduced motion. Theme checks covered both directions at 320, 390, 430 and 1440 px, including fallback, cancellation and saved startup colors. Twenty alternating switches each on desktop and mobile kept one metadata change per completed reveal and released every effect.
+
+All 14 Node tests passed, including 38 money-math checks. A Chromium standalone app window upgraded from v96 to v97, switched both ways offline and kept its sample ledger. The automated checks cover the page and its metadata. Installed Android status-bar verification is pending.
+
 ## Production release v96
 
 The owner approved application revision `9615143` for production after physical-device testing on mobile and desktop. The liquid reveal stayed smooth across repeated switches, and the mobile dock followed the reveal edge. [Trackr production](https://trackr-fgj.pages.dev/)
