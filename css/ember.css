@@ -477,13 +477,6 @@ body .search-overlay { background: #15151864; align-items: center; justify-conte
 body .search-overlay-inner { min-height: 0; max-height: min(78dvh,780px); width: 100%; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 22px 70px #11111630; }
 body .search-overlay-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 body .search-overlay-header { flex-shrink: 0; }
-body #auth-overlay {
-  color: var(--ink); background: radial-gradient(ellipse at 47% 22%,var(--coral-tint),transparent 53%), var(--bg);
-}
-#auth-overlay > [id$="-view"] { max-width: 405px; border: 1px solid var(--line); border-radius: 27px; padding: clamp(18px,4vw,32px); background: var(--card); box-shadow: var(--shadow); }
-#auth-overlay #auth-brand-mark { background: #29282a; border-radius: 19px; display: grid; place-items: center; }
-#auth-overlay .btn-pill { min-height: 44px; }
-#auth-overlay :is(input,button) { font-family: inherit; }
 #loading-overlay { background: radial-gradient(ellipse at 50% 48%,#382624,#171719 64%); }
 #loading-overlay .trackr-monogram { font-size: 51px; }
 #loading-overlay .loading-text { color: #ded7d7; font-weight: 470; }

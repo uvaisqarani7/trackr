@@ -18,4 +18,12 @@ This guide describes Trackr’s Ember design. Its visual reference is CodeXr UI 
 | Confirmations and updates | Use a themed dialog with a visible Cancel action, clear consequences and a verb specific to the action. Focus Cancel first and layer the dialog above any open detail view. Present app updates in a compact notice with Later and Update now. Keep drafts and pending writes safe before reloading. |
 | Accessibility | Keep strong contrast in both themes, visible keyboard focus and accessible icon labels. Respect reduced motion. Test narrow widths and short heights before changing animation or fixed controls. |
 
+## Authentication
+
+All account screens share a dark, scrollable card with the Trackr monogram, Outfit, coral gradient actions and a soft coral glow. The card and browser theme color use the auth palette while the gate is open. The dashboard uses the saved appearance when the gate closes. [Motion reference](https://codexrui.com/components/login-animation-v5)
+
+Password entry uses a native input and an elastic underline. Decorative dots dip with a weak password and roll off the tilted edge on a weak submission, then settle back if the user needs to edit the entry. Stronger input straightens the line. A successful password operation sends a wave through the dots before they gather into a glowing checkmark. Account creation and password reset display strength guidance. Login accepts any password supported by Supabase.
+
+Use the same card for verification, recovery, reset and completion. Move focus to the new heading on each screen. Let the card scroll when the keyboard reduces the viewport. Honor reduced motion and use native masked text when editing a selection or when the browser autofills the input.
+
 The exact recordings and every original template detail could not be reliably recovered. Preserve the behavior visible in the committed preview and use current user feedback for any further redesign.

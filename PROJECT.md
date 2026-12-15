@@ -9,6 +9,7 @@ Trackr is a personal money manager with income and expense entries, wallets, bud
 | Popovers and dialogs | `js/interactions.js` and `css/interactions.css` provide the header popovers and themed dialogs. Notifications open the existing budget, debt, reminder and recurring sections. Account links to Profile & Backup and the existing sign-in and sign-out flow. Quick settings links to Settings and the existing theme switch. |
 | Device storage | `js/storage.js` uses localStorage and an IndexedDB mirror. The service worker caches the app shell for installed/offline use. |
 | Cloud | `js/supabase.js` handles the account client and data access. Email/password auth, email verification/recovery and guest use are supported. Account-owned rows stay behind row-level security. |
+| Authentication UI | `css/auth.css` and `js/auth.js` render the account gate, password motion and submission feedback. `js/app.js` handles authentication outcomes and runs the existing session and sync paths. |
 | Ledger sync | `js/ledger-sync.js` journals records by account, replays offline writes and checks revisions. Independent edits can merge. Conflicts are available from **Profile & Backup → Run Check**. The v83 production journal covers transactions, goals, and reminders. |
 | Hosting | Cloudflare Pages serves the repository root. [Production](https://trackr-fgj.pages.dev/) · [Design preview](https://design-ember-dashboard.trackr-fgj.pages.dev/) |
 

@@ -895,11 +895,10 @@
   /* ---------- App-wide screen/overlay transition standard ----------
      One duration+easing (--anim-duration/--anim-ease, defined in :root above), applied via the
      same .open toggle class the search-overlay above already used (see animateIn()/animateOut()
-     and showOverlay()/hideOverlay() in js/app.js) - auth (login/signup/forgot/PIN-reset flows),
-     and the PIN lock screen were previously raw style.display
-     toggles with no transition at all. transform/opacity only, never width/height/top/left. */
-  #auth-overlay, #pinlock-overlay{ opacity:0; transition:opacity var(--anim-duration) var(--anim-ease); }
-  #auth-overlay.open, #pinlock-overlay.open{ opacity:1; }
+     and showOverlay()/hideOverlay() in js/app.js). The PIN lock uses transform/opacity
+     transitions without changing width, height or position. */
+  #pinlock-overlay{ opacity:0; transition:opacity var(--anim-duration) var(--anim-ease); }
+  #pinlock-overlay.open{ opacity:1; }
   #backup-nag-banner{ opacity:0; transition:opacity var(--anim-duration) var(--anim-ease); }
   #backup-nag-banner.open{ opacity:1; }
   #backup-nag-banner.collapsing{ overflow:clip; transition:none; }
@@ -909,11 +908,10 @@
      confirmed by direct testing that a plain display:none -> flex swap does NOT restart an
      animation already sitting on an element via a class that's never added/removed, so this
      needs an actual class toggle (remove + forced reflow + re-add) each time, not just a static
-     rule. Used for the auth overlay's login/forgot/code/done steps and the PIN-lock screen's
-     title/subtitle across mode changes. */
+     rule. Used for the PIN-lock screen's title and subtitle across mode changes. */
   .view-fade-retrigger{ animation: viewFadeIn var(--anim-duration) var(--anim-ease); }
   @media (prefers-reduced-motion: reduce){
-    #auth-overlay, #pinlock-overlay, #backup-nag-banner, #loading-overlay, .views{ transition:none; }
+    #pinlock-overlay, #backup-nag-banner, #loading-overlay, .views{ transition:none; }
     .view-fade-retrigger{ animation:none; }
   }
   .search-overlay-header{ display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-shrink:0; }

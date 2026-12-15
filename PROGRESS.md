@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v99 animated authentication preview
+
+The `design/animated-auth` branch starts at the approved v98 production release, `c28113a`. It adds a dark Trackr card for login, account creation, email verification, password recovery and reset. Password motion uses masked dots, a springing field edge, a weak-password bounce and a success wave that gathers into a checkmark. Strength guidance is advisory in account creation and reset. The application and service worker use v99.
+
+Chromium fixtures covered login and retry with a short existing password, signup with and without confirmation, OTP resend, invalid and valid email links, password reset, sign-out and isolated account balances. Layout checks covered 320, 390 and 430 px touch viewports, short landscape and desktop, keyboard-height resizing, keyboard focus, reduced motion and forced colors. Forty repeated mode-switch pairs left zero active animation effects. All 14 Node tests passed, including the 38 money-math checks that also passed in Chromium. A service-worker-controlled v98 browser upgraded to v99 through Profile & Backup and reopened offline with its guest fixture entry, saved theme, and separate signed-in fixture session intact. Physical-device review is pending.
+
 ## v98 release
 
 The owner approved application revision `3f07cdb` after all five physical-device checks passed on mobile and desktop. The approval covers the Backup Reminder dismissal and liquid theme animation. The owner accepted a minor timing mismatch between the reveal and the native Android PWA status bar repaint for v98 and will revisit it during Android APK development.
