@@ -1,12 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-opening>
 <head>
 <meta charset="UTF-8">
-<meta name="trackr-build" content="v104">
+<meta name="trackr-build" content="v105">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Trackr — Track. Manage. Grow.</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#f3f3f4">
+<meta name="theme-color" content="#171719">
+<style>
+  html[data-opening], #loading-overlay[data-intro] { background-color: #171719; }
+  html[data-opening] body > :not(#loading-overlay) { visibility: hidden; }
+  #loading-overlay[data-intro] { position: fixed; inset: 0; z-index: 5100; }
+</style>
 <script>
   window.trackrAppearance = (() => {
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -16,9 +21,10 @@
     }
     let appliedTheme = 'light';
     let authVisible = false;
+    let opening = true;
     function syncThemeColor(theme) {
       appliedTheme = theme;
-      const color = authVisible ? '#110e14' : theme === 'dark' ? '#0f0f11' : '#f3f3f4';
+      const color = opening ? '#171719' : authVisible ? '#110e14' : theme === 'dark' ? '#0f0f11' : '#f3f3f4';
       if(meta.content !== color) meta.content = color;
     }
     // Match the saved appearance before the application scripts load.
@@ -32,7 +38,11 @@
       authVisible = visible;
       syncThemeColor(appliedTheme);
     }
-    return {normalizeTheme, syncThemeColor, setAuthTheme};
+    function finishOpening() {
+      opening = false;
+      syncThemeColor(appliedTheme);
+    }
+    return {normalizeTheme, syncThemeColor, setAuthTheme, finishOpening};
   })();
 </script>
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -58,15 +68,19 @@
 <meta name="apple-mobile-web-app-title" content="Trackr">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preload" href="fonts/outfit-variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=v104">
-<link rel="stylesheet" href="css/ember.css?v=v104">
-<link rel="stylesheet" href="css/form-pickers.css?v=v104">
-<link rel="stylesheet" href="css/interactions.css?v=v104">
-<link rel="stylesheet" href="css/auth.css?v=v104">
+<link rel="stylesheet" href="css/styles.css?v=v105">
+<link rel="stylesheet" href="css/ember.css?v=v105">
+<link rel="stylesheet" href="css/form-pickers.css?v=v105">
+<link rel="stylesheet" href="css/interactions.css?v=v105">
+<link rel="stylesheet" href="css/auth.css?v=v105">
 </head>
 <body>
 
-<div id="loading-overlay"><span class="trackr-monogram" aria-hidden="true">tr<span>.</span></span><div class="loading-text">Loading Trackr…</div></div>
+<div id="loading-overlay" data-intro role="status">
+  <span class="trackr-monogram" aria-hidden="true"><span class="opening-letters">tr</span><span class="opening-dot">.</span></span>
+  <div class="loading-text">Loading Trackr…</div>
+  <span class="opening-wait" aria-hidden="true"></span>
+</div>
 
 <div id="app-toast" role="status" aria-live="assertive">
   <span id="app-toast-msg"></span>
@@ -1416,14 +1430,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="js/money-math.js?v=v104"></script>
-<script src="js/storage.js?v=v104"></script>
-<script src="js/ledger-sync.js?v=v104"></script>
-<script src="js/supabase.js?v=v104"></script>
-<script src="js/overview.js?v=v104"></script>
-<script src="js/form-pickers.js?v=v104"></script>
-<script src="js/interactions.js?v=v104"></script>
-<script src="js/auth.js?v=v104"></script>
-<script src="js/app.js?v=v104"></script>
+<script src="js/money-math.js?v=v105"></script>
+<script src="js/storage.js?v=v105"></script>
+<script src="js/ledger-sync.js?v=v105"></script>
+<script src="js/supabase.js?v=v105"></script>
+<script src="js/overview.js?v=v105"></script>
+<script src="js/form-pickers.js?v=v105"></script>
+<script src="js/interactions.js?v=v105"></script>
+<script src="js/auth.js?v=v105"></script>
+<script src="js/app.js?v=v105"></script>
 </body>
 </html>

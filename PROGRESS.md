@@ -1,5 +1,11 @@
 # Trackr progress
 
+## v1.05 Signature Dot opening preview
+
+Branch `design/signature-opening-animation` starts from production v1.04 at `b4ca0a7`. The existing loading overlay now animates the dot in Trackr’s Outfit monogram. Formation and landing finish at 650 ms. The cover fades over 300 ms once the existing startup destination is ready, for a nominal 950 ms opening. The finished mark holds during slow initialization. The startup cover protects the PIN handoff and the document restores the destination’s theme color at arrival.
+
+Build `v105` keeps the existing offline shell and update flow. The manifest and opening share charcoal. The operating system controls the native splash icon and when it hands off to the web view. The written four-stage brief guided the animation. Chromium verified desktop and 320, 390 and 430 px launches, signed-out and guest entry, session and PIN restore, delayed startup, reduced motion and interruption fallbacks. The standalone window reopened offline with cached Outfit. The v104-to-v105 update retained guest data, a signed-in fixture session and the saved theme. All 14 Node regressions and 38 browser money checks passed. Physical-device approval is pending.
+
 ## v1.04 revealed password motion and release labels
 
 Short revealed passwords with simple ASCII characters follow the same quadratic curve as masked dots. The native input retains editing, focus, caret and selection. Browser rendering handles active selection, composition, complex text, autofill and forced colors. Trackr keeps the decorative text only in the canvas and synchronously clears it when a password is masked, erased or dismissed.

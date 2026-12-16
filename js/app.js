@@ -1542,13 +1542,60 @@
     el.classList.remove('open');
     setTimeout(()=>{ if(!el.classList.contains('open')) el.style.display = 'none'; }, OVERLAY_ANIM_MS);
   }
-  // The loading screen only ever shows once at startup and is dismissed once init finishes -
-  // no need for the reusable open/close pair above, just a plain fade-out.
-  function fadeOutLoadingOverlay(){
+  function waitForOpeningMotion(animation, limit){
+    if(!animation?.finished || document.hidden || reducedMotion.matches) return;
+    return new Promise(resolve => {
+      const timer = setTimeout(finish, limit);
+      function finish(){
+        clearTimeout(timer);
+        document.removeEventListener('visibilitychange', interrupt);
+        reducedMotion.removeEventListener('change', interrupt);
+        resolve();
+      }
+      function interrupt(){ if(document.hidden || reducedMotion.matches) finish(); }
+      document.addEventListener('visibilitychange', interrupt);
+      reducedMotion.addEventListener('change', interrupt);
+      animation.finished.then(finish, finish);
+    });
+  }
+
+  let openingMotion;
+  async function fadeOutLoadingOverlay(present, {whileSignedOut = false} = {}){
     const el = document.getElementById('loading-overlay');
-    if(!el || el.style.display==='none') return;
-    el.style.opacity = '0';
-    setTimeout(()=>{ el.style.display = 'none'; }, OVERLAY_ANIM_MS);
+    if(!el || el.style.display === 'none'){
+      present();
+      return;
+    }
+    if(!openingMotion){
+      el.setAttribute('data-ready', '');
+      const dot = el.querySelector('.opening-dot');
+      let settle;
+      try{ settle = dot.getAnimations?.().find(animation => animation.animationName === 'signature-dot'); }catch(e){}
+      openingMotion = Promise.resolve(waitForOpeningMotion(settle, 700));
+    }
+    await openingMotion;
+    if(whileSignedOut && appStarted) return;
+    if(el.hasAttribute('data-leaving')){
+      present();
+      return;
+    }
+    el.setAttribute('data-leaving', '');
+    document.documentElement.removeAttribute('data-opening');
+    present();
+    window.trackrAppearance.finishOpening();
+    let fade;
+    try{
+      if(el.animate && !reducedMotion.matches && !document.hidden){
+        fade = el.animate([{opacity:1}, {opacity:0}], {duration:300, easing:'ease-in-out', fill:'forwards'});
+        await waitForOpeningMotion(fade, 350);
+      }
+    }catch(e){
+      // The destination is already prepared. Motion failures should release the cover.
+    }finally{
+      el.style.display = 'none';
+      fade?.cancel();
+      for(const name of ['data-intro', 'data-ready', 'data-leaving']) el.removeAttribute(name);
+    }
   }
   // Re-plays the shared viewFadeIn animation on an element whose CONTENT just changed in place
   // (no separate view/overlay to open/close around it) - used for the PIN-lock screen's
@@ -5822,7 +5869,12 @@
     // overlay - only the text/inputs change) - gives the step-to-step change its own visual cue
     // without needing separate view elements to swap between, unlike the auth overlay above.
     reTriggerFade(title); reTriggerFade(subtitle);
-    animateIn(overlay, 'flex');
+    if(mode === 'unlock' && document.querySelector('#loading-overlay[data-intro]')){
+      overlay.style.display = 'flex';
+      overlay.classList.add('open');
+    }else{
+      animateIn(overlay, 'flex');
+    }
     lockBodyScroll();
     updatePinAttemptsUI();
     setTimeout(()=>{ const i = mode==='recover' ? recoveryInput : pinInput; if(i) i.focus(); }, 60);
@@ -7690,8 +7742,9 @@
       if(!state.calculatorOpen){ closeCalculator(); }
       if(state.tab) renderTabUI(state.tab, state.sub);
     });
-    fadeOutLoadingOverlay();
-    if(settings.appLockEnabled && settings.appLockPin){ lockApp(); } else { resetAppLockTimer(); }
+    await fadeOutLoadingOverlay(() => {
+      if(settings.appLockEnabled && settings.appLockPin){ lockApp(); } else { resetAppLockTimer(); }
+    });
     resetHideBalancesTimer();
     setInterval(maybeFireDueNotifications, 5*60*1000);
     window.addEventListener('online', ()=>{ if(currentUser) attachUserAndSync(currentUser,true); });
@@ -7786,16 +7839,17 @@
         }
       }catch(e){}
       if(history.replaceState) history.replaceState(null, '', location.pathname);
-      if(!callbackUser){
-        showAuthOverlay('login');
-        authUI.error('auth-error', 'This email link is invalid or expired. Request a new code to continue.');
-      }else if(authLink.type === 'signup'){
-        await signOutFromAuthLink();
-        showAuthView('auth-confirmed-view', 'Email confirmed');
-      }else{
-        showAuthResetPasswordView(callbackUser.email);
-      }
-      fadeOutLoadingOverlay();
+      if(callbackUser && authLink.type === 'signup') await signOutFromAuthLink();
+      await fadeOutLoadingOverlay(() => {
+        if(!callbackUser){
+          showAuthOverlay('login');
+          authUI.error('auth-error', 'This email link is invalid or expired. Request a new code to continue.');
+        }else if(authLink.type === 'signup'){
+          showAuthView('auth-confirmed-view', 'Email confirmed');
+        }else{
+          showAuthResetPasswordView(callbackUser.email);
+        }
+      });
       handlingAuthSession = false;
       return;
     }
@@ -7824,8 +7878,7 @@
     if(skippedLogin){
       await startAppForUser(null);
     } else {
-      fadeOutLoadingOverlay();
-      showAuthOverlay('login');
+      await fadeOutLoadingOverlay(() => showAuthOverlay('login'), {whileSignedOut:true});
     }
   }
 

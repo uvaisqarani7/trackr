@@ -18,6 +18,12 @@ This guide describes Trackr’s Ember design. Its visual reference is CodeXr UI 
 | Confirmations and updates | Use a themed dialog with a visible Cancel action, clear consequences and a verb specific to the action. Focus Cancel first and layer the dialog above any open detail view. Present app updates in a compact notice with Later and Update now. Keep drafts and pending writes safe before reloading. |
 | Accessibility | Keep strong contrast in both themes, visible keyboard focus and accessible icon labels. Respect reduced motion. Test narrow widths and short heights before changing animation or fixed controls. |
 
+## Signature Dot opening
+
+On a new document, show the existing Outfit monogram on charcoal with a restrained warm glow. The coral dot appears over the first 150 ms. From 150 to 450 ms, the letters emerge while the dot follows a curve to the original period position. The dot settles with a small ripple by 650 ms. When the dashboard, auth screen or PIN gate is ready, fade the cover over 300 ms as the destination begins its existing entrance. A slower startup holds the completed mark with a short loading line.
+
+The opening surface and the PWA manifest share the same charcoal base. Browser and operating-system splash graphics remain platform-controlled. Restore the destination’s chrome color at handoff. Reduced motion uses a static mark with immediate handoff, and the sign-out cover retains its regular loading treatment.
+
 ## Authentication
 
 All account screens share a dark, scrollable card with the Trackr monogram, Outfit, coral gradient actions and a soft coral glow. The card and browser theme color use the auth palette while the gate is open. The dashboard uses the saved appearance when the gate closes. [Motion reference](https://codexrui.com/components/login-animation-v5)
