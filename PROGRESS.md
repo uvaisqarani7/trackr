@@ -1,5 +1,53 @@
 # Trackr progress
 
+## v1.04 revealed password motion and release labels
+
+Short revealed passwords with simple ASCII characters follow the same quadratic curve as masked dots. The native input retains editing, focus, caret and selection. Browser rendering handles active selection, composition, complex text, autofill and forced colors. Trackr keeps the decorative text only in the canvas and synchronously clears it when a password is masked, erased or dismissed.
+
+v1.03 identifies internal build `v103`. v1.04 uses internal build `v104`. Profile & Backup and update banners show the release label, while asset URLs, cache names and update comparisons use the internal build. Installed copies upgrade through the normal update flow with existing device and account data.
+
+Desktop and mobile Chromium checked intermediate revealed text positions against the same curve as the masked dots. The v1.03 install upgraded to v1.04 with the offline guest ledger, signed-in fixture session and saved theme intact. The 14 Node regressions and 38 browser money checks passed. The owner completed final physical-device review of v1.04 at commit `6b6ea2d` and approved [PR #96](https://github.com/uvaisqarani7/trackr/pull/96) for production. Approval covers the authentication redesign, password motion and native rendering fallback, signup and login success animations, duplicate-account handling, recovery, offline access and release naming.
+
+## v1.03 final authentication motion
+
+In v102, successful OTP verification displayed a brief button result before starting the app. It skipped the field’s success effect. v1.03 plays the existing green wave, check and ripple on the verification field. Request acceptance, verified OTP and immediate-session signup hold the finished check before the next screen. The app’s existing session handling starts the dashboard after playback.
+
+The password reveal uses a short ink transition and preserves the native caret, selection and keyboard focus when the eye is tapped from the field. Revealed characters keep the native input’s straight baseline. The elastic outline and masked dots keep their existing motion. Trackr’s protected Saved email cue now uses the normal input ink. Managed Chromium disables live Google Password Manager testing, so autofill checks used protected and committed browser fixtures.
+
+Isolated GoTrue and desktop and touch Chromium checks examined intermediate animation frames, an extended ripple with a keyboard-height viewport, and dashboard startup after verified signup. The shell version and asset hashes were updated. The upgrade from v102 to v1.03 retained offline guest data, a signed-in fixture session and the saved theme. All 14 Node regressions and 38 browser money checks passed. [PR #96](https://github.com/uvaisqarani7/trackr/pull/96) awaits physical-device approval.
+
+## v102 signup warning and verification resumption
+
+Physical-device review approved the v101 password curve, existing-account handling, offline entry and password recovery. V102 simplifies the ambiguous signup warning to “You may already have an account. Log in or reset your password to continue.” Both duplicate warning states offer Log in and Reset password and carry the entered email forward. [PR #96](https://github.com/uvaisqarani7/trackr/pull/96)
+
+After a correct password for an unconfirmed account, GoTrue reports that email confirmation is required. Trackr opens the existing code screen and retains the resend cooldown if the user returns with the same email. Invitees can follow the original email invitation or use the existing password recovery flow to verify ownership and set a password.
+
+Isolated GoTrue and Chromium fixtures covered explicit and ambiguous duplicates, unconfirmed login, code resend and verification, and recovery for an invited account. All 14 Node regressions and 38 browser money checks passed. A worker-controlled v101 install upgraded to v102 and retained guest data, the isolated signed-in session and the saved theme offline. The preview awaits final approval.
+
+## v101 password arc and signup routing
+
+Continues the v100 device review on [PR #96](https://github.com/uvaisqarani7/trackr/pull/96). The field fill and border now share a single quadratic lower edge. Its depth scales with password length and field width until strong input straightens it. The upper corners stay fixed. Desktop and touch Chromium checks compared additions, deletions and straightening against seven frames of the supplied recording, including the quarter-span depth and the dot positions.
+
+Trackr loads Supabase JS from the v2 CDN channel. Both the v100 cached 2.120.0 bundle and the current 2.120.1 bundle preserved the signup response shape in isolated GoTrue v2.199.0 tests with Trackr’s public confirmation settings. New and pending email accounts returned an email identity. A repeat signup for a verified fixture returned an empty array and no session or email. GoTrue can also redact an invited user’s identities. These responses keep signup open with a conditional message, Log in, Reset password and optional manual code entry. Explicit duplicate errors keep their existing-account message and two recovery actions. Neither path plays the success animation. A real session or pending email signup follows the approved flow.
+
+Checks covered explicit and redacted duplicates, original credentials and ledger isolation, new and pending signup, OTP verification, password recovery, the 14 Node regressions, and the 38 browser money-math checks. The v100 to v101 service worker upgrade retained guest data, an isolated signed-in session and the saved theme on offline reopening. Physical-device approval is pending.
+
+## v100 authentication device refinements
+
+Physical-device review approved the v99 design and identified four refinements. V100 pins input font metrics and uses styled cues while Chromium holds protected autofill values. The password mask keeps its dot size and spacing through autofill, focus, typing and paste. A single rounded outline follows the password field through each stage of its motion.
+
+Signup and password reset wait for the checkmark and its ripple to finish. An accepted signup request without a session leads to conditional email verification. Explicit duplicate responses offer log in and password reset, and the same options are available from the verification screen. [PR #96](https://github.com/uvaisqarani7/trackr/pull/96)
+
+Chromium checked protected and committed autofill fixtures and native editing at 320, 390 and 1440 px, intermediate outline frames on touch and desktop, and the full signup ripple with a reduced viewport. Twenty rejected submissions cleared their effects. An isolated GoTrue v2.199.0 instance with a local mailbox covered new signup, explicit and ambiguous duplicate responses, invalid credentials, signup and recovery OTPs, and password reset. Repeat signup preserved both verified and unverified fixture credentials and account balances.
+
+All 14 Node regression tests and 38 browser money-math checks passed. A service-worker-controlled v99 build upgraded to v100 and reopened offline with a sample guest entry, a separate signed-in fixture session, and the saved appearance intact. Device approval for v100 is pending.
+
+## v99 animated authentication preview
+
+The `design/animated-auth` branch starts at the approved v98 production release, `c28113a`. It adds a dark Trackr card for login, account creation, email verification, password recovery and reset. Password motion uses masked dots, a springing field edge, a weak-password bounce and a success wave that gathers into a checkmark. Strength guidance is advisory in account creation and reset. The application and service worker use v99.
+
+Chromium fixtures covered login and retry with a short existing password, signup with and without confirmation, OTP resend, invalid and valid email links, password reset, sign-out and isolated account balances. Layout checks covered 320, 390 and 430 px touch viewports, short landscape and desktop, keyboard-height resizing, keyboard focus, reduced motion and forced colors. Forty repeated mode-switch pairs left zero active animation effects. All 14 Node tests passed, including the 38 money-math checks that also passed in Chromium. A service-worker-controlled v98 browser upgraded to v99 through Profile & Backup and reopened offline with its guest fixture entry, saved theme, and separate signed-in fixture session intact. The owner approved the overall design and requested the refinements above.
+
 ## v98 release
 
 The owner approved application revision `3f07cdb` after all five physical-device checks passed on mobile and desktop. The approval covers the Backup Reminder dismissal and liquid theme animation. The owner accepted a minor timing mismatch between the reveal and the native Android PWA status bar repaint for v98 and will revisit it during Android APK development.

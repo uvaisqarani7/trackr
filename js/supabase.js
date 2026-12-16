@@ -9,15 +9,16 @@
      Debts and receivables share the "debts" table, split by direction.
    Debt payments are linked transactions. Goal contribution history and notes live on goals. */
 
-  // Captured before createClient() below, which asynchronously parses and strips
-  // this same hash to auto-establish a session (detectSessionInUrl, on by default) —
-  // app.js uses this to show a distinct "email confirmed" screen instead of silently
-  // dropping the user straight into a live session from a confirmation-link click.
-  const cameFromEmailConfirmation = /type=signup/.test(location.hash) || /type=signup/.test(location.search);
-  // A password-reset link lands back here the same way - detectSessionInUrl would otherwise
-  // silently establish a live "recovery" session and drop the user straight into the app.
-  // app.js uses this to show a dedicated "set a new password" screen instead.
-  const cameFromPasswordRecovery = /type=recovery/.test(location.hash) || /type=recovery/.test(location.search);
+  // The Auth SDK consumes the implicit callback before the app can read its URL.
+  const authLink = (() => {
+    if(!location.hash && !location.search) return {type: null, hasCredentials: false};
+    const params = new URLSearchParams(location.hash.slice(1));
+    for(const [key, value] of new URLSearchParams(location.search)) params.set(key, value);
+    return {
+      type: params.get('type'),
+      hasCredentials: Boolean(params.get('access_token') && params.get('refresh_token'))
+    };
+  })();
 
   const supabaseClient = window.supabase.createClient(
     'https://jjnxtmfntixysqvoighh.supabase.co',
@@ -972,8 +973,7 @@
 
   window.trackrSync = {
     client: supabaseClient,
-    cameFromEmailConfirmation,
-    cameFromPasswordRecovery,
+    authLink,
     syncUpsertTransactions, syncDeleteTransaction,
     syncUpsertDebts, syncUpsertReceivables, syncDeleteDebt,
     syncUpsertGoals, syncDeleteGoal,

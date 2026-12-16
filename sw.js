@@ -1,22 +1,24 @@
-const SW_VERSION = 'v98';
+const SW_VERSION = 'v104';
 const CACHE_NAME = 'trackr-' + SW_VERSION;
 const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
 // Bump the shell version alongside the versioned local asset URLs in index.html.
 // Browser integrity checks also catch a deployment changing partway through an install.
 // tests/app-shell.test.cjs checks these digests against the repository files.
 const CORE_ASSETS = {
-  'css/styles.css': 'sha256-BkPMNHmCBNggj4HJ/ptfl05jTuYTtrnWnGSko28w2LI=',
-  'css/ember.css': 'sha256-QYKMhMzleT4KbfwCfY0dhJdlXPw22OQeRbEQY76LnZo=',
+  'css/styles.css': 'sha256-P/uUbAwhzwiXN7d7vFr6491TLKVXp2c6ILparrx/P7U=',
+  'css/ember.css': 'sha256-lnAnMaOdCJtG6kUqwJJnSTcWcIepyymQt0v/0/mMpas=',
   'css/form-pickers.css': 'sha256-ovxcDoBOHzoVpfqiICcURgwb37Mnu2oiaENn+6AieGU=',
+  'css/auth.css': 'sha256-7fPKJuRYYH9F1KUDu8FJ2dmPV6MvRizCPaOc12ZkIHY=',
   'css/interactions.css': 'sha256-gM/jzFSSW0oohmetpwMzK495pVHZ/7q6RHqIANy7x+A=',
   'js/money-math.js': 'sha256-erkeZWkFsIU0y/5XUOo63eg4/4PjpOVn1l2PTrivoIY=',
   'js/storage.js': 'sha256-+xoNLCHAGTpF0rroNmVPZVXhqLVZ8bNMiQjSVDoNQSs=',
   'js/ledger-sync.js': 'sha256-bYl+iJGOjZjtkNpHL0GycygN5o/5Q+8QizVvUdUx+Kc=',
-  'js/supabase.js': 'sha256-fySoF7j4uBPQxggXh56pTLJWlkoNrpZqrB9jGZw83+s=',
+  'js/supabase.js': 'sha256-hCOKdV6K6sU6hnxF64X4RgyvH+PsHbvxlL2Etf0R6S4=',
   'js/overview.js': 'sha256-sR8JxqnDCLbD+nOM0F6hylrLReRs0oN78YEUFyGQG5Y=',
   'js/form-pickers.js': 'sha256-06Za/7bgRypz7lUAVA6WYh0pwY3FAF3KygiXIilZnVA=',
   'js/interactions.js': 'sha256-v+q962cIdBWODzj//JKeJ1bBL4TfqgG5EgA0rqIkS0E=',
-  'js/app.js': 'sha256-iQ8rgKnafIwhqOe63321Nh19PETgnOXDFhEQ1sMAHc4='
+  'js/auth.js': 'sha256-dLANecbShKma6bBUazAzAWMFP8+klcXW/cgF8goMdf4=',
+  'js/app.js': 'sha256-4nRE5JGIxnUAwwB3qLTjY1SVwZqQczasi4md29zk1vM='
 };
 const OPTIONAL_FILES = ['fonts/outfit-variable.woff2', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 const scope = self.registration.scope;

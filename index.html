@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="trackr-build" content="v98">
+<meta name="trackr-build" content="v104">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Trackr — Track. Manage. Grow.</title>
 <link rel="manifest" href="manifest.json">
@@ -14,8 +14,11 @@
     function normalizeTheme(theme) {
       return darkPresets.includes(theme) ? 'dark' : 'light';
     }
+    let appliedTheme = 'light';
+    let authVisible = false;
     function syncThemeColor(theme) {
-      const color = theme === 'dark' ? '#0f0f11' : '#f3f3f4';
+      appliedTheme = theme;
+      const color = authVisible ? '#110e14' : theme === 'dark' ? '#0f0f11' : '#f3f3f4';
       if(meta.content !== color) meta.content = color;
     }
     // Match the saved appearance before the application scripts load.
@@ -25,7 +28,11 @@
     } catch {
       // Keep the default until the app loads its settings.
     }
-    return {normalizeTheme, syncThemeColor};
+    function setAuthTheme(visible) {
+      authVisible = visible;
+      syncThemeColor(appliedTheme);
+    }
+    return {normalizeTheme, syncThemeColor, setAuthTheme};
   })();
 </script>
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -51,10 +58,11 @@
 <meta name="apple-mobile-web-app-title" content="Trackr">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preload" href="fonts/outfit-variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=v98">
-<link rel="stylesheet" href="css/ember.css?v=v98">
-<link rel="stylesheet" href="css/form-pickers.css?v=v98">
-<link rel="stylesheet" href="css/interactions.css?v=v98">
+<link rel="stylesheet" href="css/styles.css?v=v104">
+<link rel="stylesheet" href="css/ember.css?v=v104">
+<link rel="stylesheet" href="css/form-pickers.css?v=v104">
+<link rel="stylesheet" href="css/interactions.css?v=v104">
+<link rel="stylesheet" href="css/auth.css?v=v104">
 </head>
 <body>
 
@@ -984,110 +992,139 @@
   <button class="link-btn" id="pinlock-cancel-setup" style="display:none;">Cancel</button>
 </div>
 
-<div id="auth-overlay" style="display:none; position:fixed; inset:0; z-index:4000; flex-direction:column; align-items:center; justify-content:flex-start; gap:16px; padding:calc(14vh + env(safe-area-inset-top)) 24px 24px; text-align:center; overflow-y:auto; overflow-x:hidden;">
-  <div style="display:flex; flex-direction:column; align-items:center; gap:6px;">
-    <div class="brand-mark" id="auth-brand-mark" style="width:64px; height:64px;"><span class="trackr-monogram" aria-hidden="true">tr<span>.</span></span></div>
-    <div class="brand-name" style="font-size:19px;">Trackr</div>
-  </div>
-  <div id="auth-form-view" style="display:flex; flex-direction:column; align-items:center; gap:16px; width:100%;">
-    <h2 id="auth-title" style="margin:0; font-size:19px; font-weight:800; color:var(--ink);">Log In</h2>
-    <p id="auth-subtitle" style="margin:0; color:var(--ink-soft); font-size:13px; max-width:280px;">Log in to back up and sync your data across devices.</p>
-    <form id="auth-form" style="display:flex; flex-direction:column; gap:12px; width:100%; max-width:280px;" novalidate>
-      <label style="text-align:left; font-size:12.5px; font-weight:700; color:var(--ink-soft);">Email
-        <input type="email" id="auth-email" autocomplete="email" required style="width:100%; margin-top:4px; padding:12px 10px; border:1.5px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); font-size:15px;">
-      </label>
-      <label style="text-align:left; font-size:12.5px; font-weight:700; color:var(--ink-soft);">Password
-        <div style="position:relative; margin-top:4px;">
-          <input type="password" id="auth-password" autocomplete="current-password" required minlength="6" style="width:100%; padding:12px 42px 12px 10px; border:1.5px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); font-size:15px;">
-          <button type="button" id="auth-password-toggle" aria-label="Show password" style="position:absolute; right:4px; top:0; bottom:0; background:none; border:none; padding:0 8px; color:var(--ink-soft); display:flex; align-items:center; cursor:pointer;"><span data-icon="eye" data-icon-size="18"></span></button>
+<section id="auth-overlay" class="auth-screen" role="dialog" aria-modal="true" aria-labelledby="auth-title" hidden>
+  <div class="auth-card">
+    <header class="auth-header">
+      <div class="auth-brand" id="auth-brand-mark"><span class="trackr-monogram" aria-hidden="true">tr<span>.</span></span></div>
+      <div class="auth-heading">
+        <span class="auth-wordmark">Trackr</span>
+        <h1 id="auth-title" tabindex="-1">Welcome back</h1>
+      </div>
+    </header>
+
+    <div id="auth-form-view" class="auth-view">
+      <p id="auth-subtitle" class="auth-description">Log in to back up and sync across devices.</p>
+      <form id="auth-form" class="auth-form" novalidate>
+        <div class="auth-group">
+          <label for="auth-email">Email</label>
+          <div class="auth-email-field">
+            <input type="email" class="auth-input" id="auth-email" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="you@example.com" required aria-describedby="auth-error">
+            <span class="auth-email-preview" aria-hidden="true">Saved email</span>
+          </div>
         </div>
-      </label>
-      <p id="auth-error" style="display:none; color:var(--debit); font-size:12.5px; font-weight:700; margin:0; text-align:left;"></p>
-      <p id="auth-info" style="display:none; color:var(--credit); font-size:12.5px; font-weight:700; margin:0; text-align:left;"></p>
-      <button type="submit" class="btn-pill btn-black" id="auth-submit-btn" style="justify-content:center;">Log In</button>
-    </form>
-    <button class="link-btn" id="auth-forgot-password-btn">Forgot password?</button>
-    <button class="link-btn" id="auth-toggle-mode-btn">Don't have an account? Sign up</button>
-    <button class="link-btn" id="auth-skip-btn" style="color:var(--ink-soft);">Skip for now, use offline</button>
-    <p style="margin:8px 0 0; color:var(--ink-soft); font-size:11.5px; max-width:280px;">Your data always stays on this device too — logging in just adds automatic backup and sync across devices.</p>
-  </div>
-
-  <div id="auth-forgot-view" style="display:none; flex-direction:column; align-items:center; gap:16px; width:100%;">
-    <h2 style="margin:0; font-size:19px; font-weight:800; color:var(--ink);">Reset your password</h2>
-    <p style="margin:0; color:var(--ink-soft); font-size:13px; max-width:280px;">Enter your account email and we'll send you a code to reset your password.</p>
-    <form id="auth-forgot-form" style="display:flex; flex-direction:column; gap:12px; width:100%; max-width:280px;" novalidate>
-      <label style="text-align:left; font-size:12.5px; font-weight:700; color:var(--ink-soft);">Email
-        <input type="email" id="auth-forgot-email" autocomplete="email" required style="width:100%; margin-top:4px; padding:12px 10px; border:1.5px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); font-size:15px;">
-      </label>
-      <p id="auth-forgot-error" style="display:none; color:var(--debit); font-size:12.5px; font-weight:700; margin:0; text-align:left;"></p>
-      <button type="submit" class="btn-pill btn-black" id="auth-forgot-submit-btn" style="justify-content:center;">Send Code</button>
-    </form>
-    <button class="link-btn" id="auth-forgot-back-btn">Back to Log In</button>
-  </div>
-
-  <div id="auth-forgot-code-view" style="display:none; flex-direction:column; align-items:center; gap:16px; width:100%;">
-    <div style="width:60px; height:60px; border-radius:50%; background:var(--card); display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow); color:var(--credit);"><span data-icon="bell" data-icon-size="24"></span></div>
-    <h2 style="margin:0; font-size:19px; font-weight:800; color:var(--ink);">Enter your code</h2>
-    <p style="margin:0; color:var(--ink-soft); font-size:13px; max-width:280px;">If <strong id="auth-forgot-code-email" style="color:var(--ink);"></strong> has an account, we've sent a code there. Enter it below to continue — no link to click.</p>
-    <form id="auth-forgot-code-form" style="display:flex; flex-direction:column; gap:12px; width:100%; max-width:280px;" novalidate>
-      <label style="text-align:left; font-size:12.5px; font-weight:700; color:var(--ink-soft);">Code
-        <input type="text" id="auth-forgot-code-input" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="10" placeholder="Enter code" required style="width:100%; margin-top:4px; padding:12px 10px; border:1.5px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); font-size:20px; text-align:center; letter-spacing:4px;">
-      </label>
-      <p id="auth-forgot-code-error" style="display:none; color:var(--debit); font-size:12.5px; font-weight:700; margin:0; text-align:left;"></p>
-      <button type="submit" class="btn-pill btn-black" id="auth-forgot-code-submit-btn" style="justify-content:center;">Continue</button>
-    </form>
-    <div>
-      <button class="link-btn" id="auth-forgot-code-resend-btn">Resend code</button>
-      <p id="auth-forgot-code-resend-note" style="display:none; color:var(--ink-soft); font-size:12px; font-weight:600; margin:6px 0 0;"></p>
+        <div class="auth-group auth-password-group">
+          <label for="auth-password">Password</label>
+          <div class="auth-password-field">
+            <canvas class="auth-password-outline" aria-hidden="true"></canvas>
+            <input type="password" class="auth-input" id="auth-password" name="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" enterkeyhint="go" placeholder="Enter your password" required aria-describedby="auth-strength auth-error">
+            <canvas class="auth-password-dots" aria-hidden="true"></canvas>
+            <button type="button" class="auth-eye" id="auth-password-toggle" aria-label="Show password" aria-controls="auth-password"><span data-icon="eye" data-icon-size="18" aria-hidden="true"></span></button>
+            <span class="auth-check auth-password-check" aria-hidden="true"><span data-icon="check" data-icon-size="16"></span></span>
+          </div>
+          <p id="auth-strength" class="auth-strength" role="status" hidden></p>
+          <button type="button" class="auth-link" id="auth-forgot-password-btn">Forgot password?</button>
+        </div>
+        <p id="auth-error" class="auth-error" role="alert"></p>
+        <div class="auth-account-links" id="auth-existing-actions" hidden>
+          <button type="button" class="auth-link" id="auth-existing-login-btn">Log in</button>
+          <button type="button" class="auth-link" id="auth-existing-reset-btn">Reset password</button>
+        </div>
+        <button type="submit" class="auth-action auth-primary" id="auth-submit-btn"><span data-auth-label>Log in</span></button>
+      </form>
+      <div class="auth-links">
+        <p class="auth-switch"><span id="auth-mode-prompt">New to Trackr?</span> <button type="button" class="auth-link" id="auth-toggle-mode-btn">Create an account</button></p>
+      </div>
+      <div class="auth-guest">
+        <button type="button" class="auth-link" id="auth-skip-btn"><span data-auth-label>Continue offline</span> <span data-icon="chevronRight" data-icon-size="14" aria-hidden="true"></span></button>
+      </div>
     </div>
-    <button class="link-btn" id="auth-forgot-code-back-btn">Back to Log In</button>
-  </div>
 
-  <div id="auth-reset-password-view" style="display:none; flex-direction:column; align-items:center; gap:16px; width:100%;">
-    <h2 style="margin:0; font-size:19px; font-weight:800; color:var(--ink);">Set a new password</h2>
-    <p style="margin:0; color:var(--ink-soft); font-size:13px; max-width:280px;">Choose a new password for your account.</p>
-    <form id="auth-reset-password-form" style="display:flex; flex-direction:column; gap:12px; width:100%; max-width:280px;" novalidate>
-      <label style="text-align:left; font-size:12.5px; font-weight:700; color:var(--ink-soft);">New password
-        <div style="position:relative; margin-top:4px;">
-          <input type="password" id="auth-reset-password" autocomplete="new-password" required minlength="6" style="width:100%; padding:12px 42px 12px 10px; border:1.5px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); font-size:15px;">
-          <button type="button" id="auth-reset-password-toggle" aria-label="Show password" style="position:absolute; right:4px; top:0; bottom:0; background:none; border:none; padding:0 8px; color:var(--ink-soft); display:flex; align-items:center; cursor:pointer;"><span data-icon="eye" data-icon-size="18"></span></button>
+    <div id="auth-forgot-view" class="auth-view" hidden>
+      <p class="auth-description">Enter your account email to receive a password reset code.</p>
+      <form id="auth-forgot-form" class="auth-form" novalidate>
+        <div class="auth-group">
+          <label for="auth-forgot-email">Email</label>
+          <div class="auth-email-field">
+            <input type="email" class="auth-input" id="auth-forgot-email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" placeholder="you@example.com" required aria-describedby="auth-forgot-error">
+            <span class="auth-email-preview" aria-hidden="true">Saved email</span>
+          </div>
         </div>
-      </label>
-      <p id="auth-reset-password-error" style="display:none; color:var(--debit); font-size:12.5px; font-weight:700; margin:0; text-align:left;"></p>
-      <button type="submit" class="btn-pill btn-black" id="auth-reset-password-submit-btn" style="justify-content:center;">Set New Password</button>
-    </form>
-  </div>
+        <p id="auth-forgot-error" class="auth-error" role="alert"></p>
+        <button type="submit" class="auth-action auth-primary" id="auth-forgot-submit-btn"><span data-auth-label>Send code</span></button>
+      </form>
+      <button type="button" class="auth-link auth-back" id="auth-forgot-back-btn"><span data-icon="chevronLeft" data-icon-size="14" aria-hidden="true"></span> Back to log in</button>
+    </div>
 
-  <div id="auth-reset-done-view" style="display:none; flex-direction:column; align-items:center; gap:16px; width:100%;">
-    <div style="width:60px; height:60px; border-radius:50%; background:var(--card); display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow); color:var(--credit);"><span data-icon="target" data-icon-size="24"></span></div>
-    <h2 style="margin:0; font-size:19px; font-weight:800; color:var(--ink);">Password updated</h2>
-    <p style="margin:0; color:var(--ink-soft); font-size:13px; max-width:280px;">Your password has been changed — log in with your new password.</p>
-    <button class="btn-pill btn-black" id="auth-reset-done-login-btn" style="justify-content:center; width:100%; max-width:280px;">Log In</button>
-  </div>
+    <div id="auth-forgot-code-view" class="auth-view" hidden>
+      <p class="auth-description">If a reset code arrives at <strong id="auth-forgot-code-email"></strong>, enter it below.</p>
+      <form id="auth-forgot-code-form" class="auth-form" novalidate>
+        <div class="auth-group">
+          <label for="auth-forgot-code-input">Recovery code</label>
+          <input type="text" class="auth-input auth-code" id="auth-forgot-code-input" name="code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" enterkeyhint="go" maxlength="10" placeholder="Enter code" required aria-describedby="auth-forgot-code-error">
+        </div>
+        <p id="auth-forgot-code-error" class="auth-error" role="alert"></p>
+        <button type="submit" class="auth-action auth-primary" id="auth-forgot-code-submit-btn"><span data-auth-label>Continue</span></button>
+      </form>
+      <button type="button" class="auth-action auth-secondary" id="auth-forgot-code-resend-btn"><span data-auth-label>Resend code</span></button>
+      <p id="auth-forgot-code-resend-note" class="auth-note"></p>
+      <button type="button" class="auth-link auth-back" id="auth-forgot-code-back-btn"><span data-icon="chevronLeft" data-icon-size="14" aria-hidden="true"></span> Back to log in</button>
+    </div>
 
-  <div id="auth-checkinbox-view" style="display:none; flex-direction:column; align-items:center; gap:16px; width:100%;">
-    <div style="width:60px; height:60px; border-radius:50%; background:var(--card); display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow); color:var(--credit);"><span data-icon="bell" data-icon-size="24"></span></div>
-    <h2 style="margin:0; font-size:19px; font-weight:800; color:var(--ink);">Enter your code</h2>
-    <p style="margin:0; color:var(--ink-soft); font-size:13px; max-width:280px;">We sent an 8-digit code to <strong id="auth-checkinbox-email" style="color:var(--ink);"></strong>. Enter it below to confirm your account — no need to leave the app.</p>
-    <form id="auth-signupcode-form" style="display:flex; flex-direction:column; gap:12px; width:100%; max-width:280px;" novalidate>
-      <label style="text-align:left; font-size:12.5px; font-weight:700; color:var(--ink-soft);">Code
-        <input type="text" id="auth-signupcode-input" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="10" placeholder="8-digit code" required style="width:100%; margin-top:4px; padding:12px 10px; border:1.5px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); font-size:20px; text-align:center; letter-spacing:4px;">
-      </label>
-      <p id="auth-signupcode-error" style="display:none; color:var(--debit); font-size:12.5px; font-weight:700; margin:0; text-align:left;"></p>
-      <button type="submit" class="btn-pill btn-black" id="auth-signupcode-submit-btn" style="justify-content:center;">Confirm</button>
-    </form>
-    <button class="btn-pill btn-outline" id="auth-resend-btn" style="justify-content:center; width:100%; max-width:280px;">Resend code</button>
-    <p id="auth-resend-note" style="display:none; margin:0; color:var(--ink-soft); font-size:12px;"></p>
-    <button class="link-btn" id="auth-checkinbox-back-btn">Back to Log In</button>
-  </div>
+    <div id="auth-reset-password-view" class="auth-view" hidden>
+      <p class="auth-description">Choose a new password for your Trackr account.</p>
+      <form id="auth-reset-password-form" class="auth-form" novalidate>
+        <input type="hidden" name="username" id="auth-reset-username" autocomplete="username">
+        <div class="auth-group auth-password-group">
+          <label for="auth-reset-password">New password</label>
+          <div class="auth-password-field">
+            <canvas class="auth-password-outline" aria-hidden="true"></canvas>
+            <input type="password" class="auth-input" id="auth-reset-password" name="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" enterkeyhint="go" placeholder="Enter a new password" required minlength="6" aria-describedby="auth-reset-strength auth-reset-password-error">
+            <canvas class="auth-password-dots" aria-hidden="true"></canvas>
+            <button type="button" class="auth-eye" id="auth-reset-password-toggle" aria-label="Show password" aria-controls="auth-reset-password"><span data-icon="eye" data-icon-size="18" aria-hidden="true"></span></button>
+            <span class="auth-check auth-password-check" aria-hidden="true"><span data-icon="check" data-icon-size="16"></span></span>
+          </div>
+          <p id="auth-reset-strength" class="auth-strength" role="status"></p>
+        </div>
+        <p id="auth-reset-password-error" class="auth-error" role="alert"></p>
+        <button type="submit" class="auth-action auth-primary" id="auth-reset-password-submit-btn"><span data-auth-label>Set new password</span></button>
+      </form>
+    </div>
 
-  <div id="auth-confirmed-view" style="display:none; flex-direction:column; align-items:center; gap:16px; width:100%;">
-    <div style="width:60px; height:60px; border-radius:50%; background:var(--card); display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow); color:var(--credit);"><span data-icon="target" data-icon-size="24"></span></div>
-    <h2 style="margin:0; font-size:19px; font-weight:800; color:var(--ink);">Email confirmed</h2>
-    <p style="margin:0; color:var(--ink-soft); font-size:13px; max-width:280px;">Your email is confirmed — you can log in now.</p>
-    <button class="btn-pill btn-black" id="auth-confirmed-login-btn" style="justify-content:center; width:100%; max-width:280px;">Log In</button>
+    <div id="auth-reset-done-view" class="auth-view" hidden>
+      <p class="auth-description"><span class="auth-check auth-result-check" aria-hidden="true"><span data-icon="check" data-icon-size="16"></span></span> Log in with your new password.</p>
+      <button type="button" class="auth-action auth-primary" id="auth-reset-done-login-btn"><span data-auth-label>Log in</span></button>
+    </div>
+
+    <div id="auth-checkinbox-view" class="auth-view" hidden>
+      <p class="auth-description">If a verification code arrives at <strong id="auth-checkinbox-email"></strong>, enter it below.</p>
+      <form id="auth-signupcode-form" class="auth-form" novalidate>
+        <div class="auth-group">
+          <label for="auth-signupcode-input">Verification code</label>
+          <div class="auth-verification-field">
+            <canvas class="auth-password-outline" aria-hidden="true"></canvas>
+            <input type="text" class="auth-input auth-code" id="auth-signupcode-input" name="code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" enterkeyhint="go" maxlength="10" placeholder="Enter code" required aria-describedby="auth-signupcode-error">
+            <canvas class="auth-password-dots" aria-hidden="true"></canvas>
+            <span class="auth-check auth-password-check" aria-hidden="true"><span data-icon="check" data-icon-size="16"></span></span>
+          </div>
+        </div>
+        <p id="auth-signupcode-error" class="auth-error" role="alert"></p>
+        <button type="submit" class="auth-action auth-primary" id="auth-signupcode-submit-btn"><span data-auth-label>Confirm email</span></button>
+      </form>
+      <button type="button" class="auth-action auth-secondary" id="auth-resend-btn"><span data-auth-label>Resend code</span></button>
+      <p id="auth-resend-note" class="auth-note"></p>
+      <div class="auth-account-links">
+        <button type="button" class="auth-link" id="auth-checkinbox-back-btn"><span data-icon="chevronLeft" data-icon-size="14" aria-hidden="true"></span> Back to log in</button>
+        <button type="button" class="auth-link" id="auth-checkinbox-reset-btn">Reset password</button>
+      </div>
+    </div>
+
+    <div id="auth-confirmed-view" class="auth-view" hidden>
+      <p class="auth-description"><span class="auth-check auth-result-check" aria-hidden="true"><span data-icon="check" data-icon-size="16"></span></span> Your email is verified. You can now log in.</p>
+      <button type="button" class="auth-action auth-primary" id="auth-confirmed-login-btn"><span data-auth-label>Log in</span></button>
+    </div>
+    <p class="auth-announcement" id="auth-status" role="status"></p>
   </div>
-</div>
+</section>
 
 <div class="search-overlay" id="search-overlay" role="dialog" aria-modal="true" aria-label="Search">
   <div class="search-overlay-inner">
@@ -1379,13 +1416,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="js/money-math.js?v=v98"></script>
-<script src="js/storage.js?v=v98"></script>
-<script src="js/ledger-sync.js?v=v98"></script>
-<script src="js/supabase.js?v=v98"></script>
-<script src="js/overview.js?v=v98"></script>
-<script src="js/form-pickers.js?v=v98"></script>
-<script src="js/interactions.js?v=v98"></script>
-<script src="js/app.js?v=v98"></script>
+<script src="js/money-math.js?v=v104"></script>
+<script src="js/storage.js?v=v104"></script>
+<script src="js/ledger-sync.js?v=v104"></script>
+<script src="js/supabase.js?v=v104"></script>
+<script src="js/overview.js?v=v104"></script>
+<script src="js/form-pickers.js?v=v104"></script>
+<script src="js/interactions.js?v=v104"></script>
+<script src="js/auth.js?v=v104"></script>
+<script src="js/app.js?v=v104"></script>
 </body>
 </html>

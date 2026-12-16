@@ -5228,383 +5228,357 @@
     document.documentElement.style.overflow = '';
     document.body.style.overflow = '';
   }
-  const AUTH_VIEW_IDS = ['auth-form-view','auth-checkinbox-view','auth-confirmed-view','auth-forgot-view','auth-forgot-code-view','auth-reset-password-view','auth-reset-done-view'];
-  function showOnlyAuthView(id){
-    // animateIn() only actually plays the fade the first time (opening from fully closed) -
-    // it's a no-op if the overlay is already open, so moving between login/forgot/code/done
-    // while it stays open doesn't re-trigger the outer fade. The inner view's own entrance
-    // (.auth-view's animation) needs reTriggerFade() explicitly - a plain display:none -> flex
-    // toggle does NOT restart a CSS animation on its own when the animation-name was already
-    // sitting on the element via a class that's never added/removed (confirmed by testing this
-    // directly: 0 animationstart events fired without the explicit retrigger below).
-    animateIn(document.getElementById('auth-overlay'), 'flex');
-    AUTH_VIEW_IDS.forEach(v=>{ document.getElementById(v).style.display = (v===id) ? 'flex' : 'none'; });
-    reTriggerFade(document.getElementById(id));
+  const authUI = window.createTrackrAuthUI({reducedMotion, icon});
+  let handlingAuthSession = false;
+
+  function showAuthView(id, title, configure){
+    authUI.show(id, title, configure);
     lockBodyScroll();
   }
-  function showAuthFormView(){
-    showOnlyAuthView('auth-form-view');
-  }
   function showAuthCheckInboxView(email){
-    showOnlyAuthView('auth-checkinbox-view');
     document.getElementById('auth-checkinbox-email').textContent = email;
     document.getElementById('auth-signupcode-input').value = '';
-    document.getElementById('auth-signupcode-error').style.display = 'none';
+    authUI.clearError('auth-signupcode-error');
+    if(pendingConfirmEmail?.toLowerCase() !== email.toLowerCase()){
+      clearInterval(resendCooldownTimer);
+      resendCooldownUntil = 0;
+    }
     pendingConfirmEmail = email;
-    resendCooldownUntil = 0;
     updateResendButtonState();
-  }
-  function showAuthConfirmedView(){
-    showOnlyAuthView('auth-confirmed-view');
+    showAuthView('auth-checkinbox-view', 'Verify your email');
   }
   function showAuthForgotView(){
-    document.getElementById('auth-forgot-error').style.display = 'none';
+    authUI.clearError('auth-forgot-error');
     const loginEmail = document.getElementById('auth-email').value.trim();
     if(loginEmail) document.getElementById('auth-forgot-email').value = loginEmail;
-    showOnlyAuthView('auth-forgot-view');
+    showAuthView('auth-forgot-view', 'Reset your password');
   }
   let pendingForgotPasswordEmail = null;
   let forgotCodeResendCooldownUntil = 0;
   let forgotCodeResendTimer = null;
   function showAuthForgotCodeView(email){
     document.getElementById('auth-forgot-code-email').textContent = email;
-    document.getElementById('auth-forgot-code-error').style.display = 'none';
     document.getElementById('auth-forgot-code-input').value = '';
+    authUI.clearError('auth-forgot-code-error');
     pendingForgotPasswordEmail = email;
+    clearInterval(forgotCodeResendTimer);
     forgotCodeResendCooldownUntil = 0;
     updateForgotCodeResendButtonState();
-    showOnlyAuthView('auth-forgot-code-view');
+    showAuthView('auth-forgot-code-view', 'Check your email');
   }
   function updateForgotCodeResendButtonState(){
     const btn = document.getElementById('auth-forgot-code-resend-btn');
     const note = document.getElementById('auth-forgot-code-resend-note');
-    const remaining = Math.ceil((forgotCodeResendCooldownUntil - Date.now())/1000);
-    if(remaining > 0){
-      btn.disabled = true;
-      note.style.display = 'block';
-      note.textContent = `You can resend in ${remaining}s.`;
-    } else {
-      btn.disabled = false;
-      note.style.display = 'none';
-    }
+    const remaining = Math.ceil((forgotCodeResendCooldownUntil - Date.now()) / 1000);
+    btn.disabled = remaining > 0;
+    note.textContent = remaining > 0 ? `You can resend in ${remaining}s.` : '';
   }
   async function handleResendForgotCode(){
-    if(!pendingForgotPasswordEmail || Date.now() < forgotCodeResendCooldownUntil) return;
-    const note = document.getElementById('auth-forgot-code-resend-note');
-    document.getElementById('auth-forgot-code-resend-btn').disabled = true;
+    if(!pendingForgotPasswordEmail || Date.now() < forgotCodeResendCooldownUntil ||
+        !authUI.begin('auth-forgot-code-resend-btn', 'Sending…')) return;
+    document.getElementById('auth-forgot-code-resend-note').textContent = '';
     try{
       const { error } = await window.trackrSync.client.auth.resetPasswordForEmail(pendingForgotPasswordEmail, {
         redirectTo: location.origin + location.pathname
       });
       if(error){
-        note.style.display = 'block'; note.textContent = 'Could not resend — try again shortly.';
-        updateForgotCodeResendButtonState();
+        authUI.error('auth-forgot-code-resend-note', 'Could not resend. Try again shortly.');
         return;
       }
+      forgotCodeResendCooldownUntil = Date.now() + 30000;
+      await authUI.complete('Request received');
+      clearInterval(forgotCodeResendTimer);
+      forgotCodeResendTimer = setInterval(()=>{
+        updateForgotCodeResendButtonState();
+        if(Date.now() >= forgotCodeResendCooldownUntil) clearInterval(forgotCodeResendTimer);
+      }, 1000);
     }catch(e){
-      note.style.display = 'block'; note.textContent = 'Could not resend — check your connection.';
-      updateForgotCodeResendButtonState();
-      return;
+      authUI.error('auth-forgot-code-resend-note', 'Could not resend. Check your connection.');
+    }finally{
+      authUI.end();
+      if(Date.now() < forgotCodeResendCooldownUntil) updateForgotCodeResendButtonState();
     }
-    forgotCodeResendCooldownUntil = Date.now() + 30000;
-    if(forgotCodeResendTimer) clearInterval(forgotCodeResendTimer);
-    forgotCodeResendTimer = setInterval(()=>{
-      updateForgotCodeResendButtonState();
-      if(Date.now() >= forgotCodeResendCooldownUntil){ clearInterval(forgotCodeResendTimer); forgotCodeResendTimer = null; }
-    }, 1000);
-    updateForgotCodeResendButtonState();
   }
-  function showAuthResetPasswordView(){
-    document.getElementById('auth-reset-password-error').style.display = 'none';
-    showOnlyAuthView('auth-reset-password-view');
+  function showAuthResetPasswordView(email){
+    document.getElementById('auth-reset-username').value = email || '';
+    authUI.clearError('auth-reset-password-error');
+    authUI.password('auth-reset-password').setFeedback(true);
+    showAuthView('auth-reset-password-view', 'Set a new password');
   }
-  function showAuthResetDoneView(){
-    showOnlyAuthView('auth-reset-done-view');
-  }
+
   function showAuthOverlay(mode){
     interactions.closePopover();
     interactions.cancelDialog();
     authMode = mode || 'login';
-    const title = document.getElementById('auth-title');
-    const subtitle = document.getElementById('auth-subtitle');
-    const submitBtn = document.getElementById('auth-submit-btn');
-    const toggleBtn = document.getElementById('auth-toggle-mode-btn');
-    document.getElementById('auth-error').style.display = 'none';
-    document.getElementById('auth-info').style.display = 'none';
-    if(authMode==='signup'){
-      title.textContent = 'Sign Up';
-      subtitle.textContent = 'Create an account to back up and sync your data across devices.';
-      submitBtn.textContent = 'Sign Up';
-      toggleBtn.textContent = 'Already have an account? Log in';
-      document.getElementById('auth-forgot-password-btn').style.display = 'none';
-    } else {
-      title.textContent = 'Log In';
-      subtitle.textContent = 'Log in to back up and sync your data across devices.';
-      submitBtn.textContent = 'Log In';
-      toggleBtn.textContent = "Don't have an account? Sign up";
-      document.getElementById('auth-forgot-password-btn').style.display = '';
-    }
-    showAuthFormView();
+    const signup = authMode === 'signup';
+    showAuthView('auth-form-view', signup ? 'Create your account' : 'Welcome back', () => {
+      clearAuthSubmitFeedback();
+      const input = document.getElementById('auth-password');
+      input.autocomplete = signup ? 'new-password' : 'current-password';
+      input.placeholder = signup ? 'Choose a password' : 'Enter your password';
+      authUI.password('auth-password').setFeedback(signup);
+      document.getElementById('auth-subtitle').textContent = signup
+        ? 'Back up your data and stay in sync across devices.'
+        : 'Log in to back up and sync across devices.';
+      document.querySelector('#auth-submit-btn [data-auth-label]').textContent = signup ? 'Create account' : 'Log in';
+      document.getElementById('auth-mode-prompt').textContent = signup ? 'Already have an account?' : 'New to Trackr?';
+      document.getElementById('auth-toggle-mode-btn').textContent = signup ? 'Log in' : 'Create an account';
+      document.getElementById('auth-forgot-password-btn').hidden = signup;
+    });
   }
+
   function hideAuthOverlay(){
-    animateOut(document.getElementById('auth-overlay'));
-    unlockBodyScroll();
+    if(authUI.hide()) unlockBodyScroll();
   }
-  function showAuthError(msg){
-    const err = document.getElementById('auth-error');
-    err.textContent = msg; err.style.display = 'block';
-    document.getElementById('auth-info').style.display = 'none';
+
+  function clearAuthSubmitFeedback(){
+    authUI.clearError('auth-error');
+    document.getElementById('auth-existing-actions').hidden = true;
   }
-  function showAuthInfo(msg){
-    const info = document.getElementById('auth-info');
-    info.textContent = msg; info.style.display = 'block';
-    document.getElementById('auth-error').style.display = 'none';
+
+  function isDuplicateSignupError(error){
+    return error?.code === 'user_already_exists' || error?.code === 'email_exists' ||
+      /already (?:been )?registered/i.test(error?.message || '');
   }
-  // Supabase returns generic PostgrestError-style messages — map the ones users
-  // actually hit to distinct, actionable copy instead of one generic error for all of them.
-  function authErrorMessage(error, context){
-    const rawMsg = error && error.message;
-    const msg = (rawMsg || '').toLowerCase();
-    if(context==='signup' && msg.includes('already registered')) return 'This email is already registered — log in instead.';
-    if(context==='signup' && (msg.includes('rate limit') || msg.includes('too many'))) return 'Too many attempts — please wait a minute and try again.';
-    if(context==='login' && msg.includes('email not confirmed')) return 'Please confirm your email before logging in.';
-    if(context==='login' && msg.includes('invalid login credentials')) return 'Incorrect email or password.';
-    // Guard against a message that isn't actually human-readable — a malformed response from an
-    // edge function, a proxy, or a misconfigured SMTP provider can leave a Supabase AuthError with
-    // no .message at all, or with .message set to little more than a stringified empty response
-    // body ("{}", "[object Object]"). Falling through to error.message unconditionally in that
-    // case is exactly what showed a literal "{}" to a real sign-up attempt instead of any
-    // actionable text.
-    const isReadable = rawMsg && rawMsg.trim() && !/^[{\[]/.test(rawMsg.trim()) && rawMsg.trim().toLowerCase() !== '[object object]';
-    if(isReadable) return rawMsg;
-    return context==='signup' ? 'Something went wrong creating your account. Please try again in a moment.' : 'Something went wrong. Please try again.';
+
+  function authErrorMessage(error, context, submittedPassword){
+    const rawMsg = typeof error?.message === 'string' ? error.message.trim() : '';
+    const msg = rawMsg.toLowerCase();
+    if(context === 'signup' && isDuplicateSignupError(error)) return 'An account already uses this email.';
+    if(context === 'signup' && (msg.includes('rate limit') || msg.includes('too many'))) return 'Too many attempts. Wait a minute and try again.';
+    if(context === 'login' && (error?.code === 'invalid_credentials' || msg.includes('invalid login credentials'))) return 'Incorrect email or password.';
+    if(submittedPassword && msg.includes(submittedPassword.toLowerCase())) return 'Could not use that password. Try again.';
+    if(rawMsg && !/^[{\[]/.test(rawMsg) && msg !== '[object object]') return rawMsg;
+    return context === 'signup' ? 'Something went wrong creating your account. Please try again.' : 'Something went wrong. Please try again.';
   }
+
   function updateResendButtonState(){
     const btn = document.getElementById('auth-resend-btn');
     const note = document.getElementById('auth-resend-note');
-    const remaining = Math.ceil((resendCooldownUntil - Date.now())/1000);
-    if(remaining > 0){
-      btn.disabled = true;
-      note.style.display = 'block';
-      note.textContent = `You can resend in ${remaining}s.`;
-    } else {
-      btn.disabled = false;
-      note.style.display = 'none';
-    }
+    const remaining = Math.ceil((resendCooldownUntil - Date.now()) / 1000);
+    btn.disabled = remaining > 0;
+    note.textContent = remaining > 0 ? `You can resend in ${remaining}s.` : '';
   }
+
   async function handleResendConfirmation(){
-    if(!pendingConfirmEmail || Date.now() < resendCooldownUntil) return;
+    if(!pendingConfirmEmail || Date.now() < resendCooldownUntil ||
+        !authUI.begin('auth-resend-btn', 'Sending…')) return;
     const note = document.getElementById('auth-resend-note');
-    document.getElementById('auth-resend-btn').disabled = true;
+    note.textContent = '';
     try{
       const { error } = await window.trackrSync.client.auth.resend({ type:'signup', email: pendingConfirmEmail });
       if(error){
         diagLogPage('auth:signup-resend-failed', { code: error.code, status: error.status, message: error.message });
-        // Supabase enforces its own 60s-per-user minimum interval on resend regardless of the
-        // 30s cooldown this button already applies locally (e.g. after a page reload resets the
-        // local timer but the server-side window hasn't elapsed yet) - that specific rejection
-        // reads as an ordinary readable message already (not JSON-shaped), so authErrorMessage's
-        // is-it-readable check passes it straight through rather than falling back to something
-        // generic and less actionable.
-        note.style.display = 'block'; note.textContent = authErrorMessage(error, 'signup');
-        updateResendButtonState();
+        authUI.error('auth-resend-note', authErrorMessage(error, 'signup'));
         return;
       }
+      resendCooldownUntil = Date.now() + 30000;
+      await authUI.complete('Request received');
+      clearInterval(resendCooldownTimer);
+      resendCooldownTimer = setInterval(()=>{
+        updateResendButtonState();
+        if(Date.now() >= resendCooldownUntil) clearInterval(resendCooldownTimer);
+      }, 1000);
     }catch(e){
       diagLogPage('auth:signup-resend-threw', e && e.message);
-      note.style.display = 'block'; note.textContent = 'Could not resend — check your connection.';
-      updateResendButtonState();
-      return;
+      authUI.error('auth-resend-note', 'Could not resend. Check your connection.');
+    }finally{
+      authUI.end();
+      if(Date.now() < resendCooldownUntil) updateResendButtonState();
     }
-    resendCooldownUntil = Date.now() + 30000;
-    if(resendCooldownTimer) clearInterval(resendCooldownTimer);
-    resendCooldownTimer = setInterval(()=>{
-      updateResendButtonState();
-      if(Date.now() >= resendCooldownUntil){ clearInterval(resendCooldownTimer); resendCooldownTimer = null; }
-    }, 1000);
-    updateResendButtonState();
   }
-  // Redeems the code from the signup confirmation email directly, exactly like
-  // handleForgotCodeSubmit does for password recovery - verifyOtp() with type:'signup' (not
-  // 'email', not 'recovery') both confirms the account AND returns a live session in one step, so
-  // the user lands straight in the app rather than being sent back to re-enter credentials on the
-  // login form. Accepts 6-10 digits rather than a hardcoded 8, matching handleForgotCodeSubmit's
-  // own reasoning - this project's Email OTP length is currently configured to 8, but that's a
-  // Supabase project setting this app doesn't control and has already been wrong once before.
+
   async function handleSignupCodeSubmit(e){
     e.preventDefault();
-    const code = document.getElementById('auth-signupcode-input').value.trim();
-    const errEl = document.getElementById('auth-signupcode-error');
-    if(!/^[0-9]{6,10}$/.test(code)){ errEl.textContent = 'Enter the 8-digit code from your email.'; errEl.style.display = 'block'; return; }
-    if(!pendingConfirmEmail){ errEl.textContent = 'Something went wrong — go back and sign up again.'; errEl.style.display = 'block'; return; }
-    const submitBtn = document.getElementById('auth-signupcode-submit-btn');
-    submitBtn.disabled = true;
-    errEl.style.display = 'none';
+    if(authUI.busy) return;
+    const input = document.getElementById('auth-signupcode-input');
+    const code = input.value.trim();
+    if(!/^[0-9]{6,10}$/.test(code)){
+      authUI.error('auth-signupcode-error', 'Enter the verification code from your email.', input);
+      return;
+    }
+    if(!pendingConfirmEmail){
+      authUI.error('auth-signupcode-error', 'Go back and create your account again.');
+      return;
+    }
+    authUI.clearError('auth-signupcode-error');
+    if(!authUI.begin('auth-signupcode-submit-btn', 'Confirming…')) return;
+    handlingAuthSession = true;
     try{
       const { data, error } = await window.trackrSync.client.auth.verifyOtp({
         email: pendingConfirmEmail, token: code, type: 'signup'
       });
-      if(error){
-        diagLogPage('auth:signup-verify-failed', { code: error.code, status: error.status, message: error.message });
-        errEl.textContent = authErrorMessage(error, 'signup'); errEl.style.display = 'block';
+      if(error || !data?.session?.user){
+        diagLogPage('auth:signup-verify-failed', { code: error?.code, status: error?.status });
+        authUI.error('auth-signupcode-error', authErrorMessage(error, 'signup'), input);
         return;
       }
       diagLogPage('auth:signup-verify-succeeded', {});
+      await authUI.complete('Email confirmed', input.id, {holdCheck: true});
       await startAppForUser(data.session.user);
     }catch(e){
-      diagLogPage('auth:signup-verify-threw', e && e.message);
-      errEl.textContent = 'Something went wrong. Check your connection and try again.'; errEl.style.display = 'block';
+      diagLogPage('auth:signup-verify-threw', { name: e?.name });
+      authUI.error('auth-signupcode-error', 'Something went wrong. Check your connection and try again.');
     }finally{
-      submitBtn.disabled = false;
+      handlingAuthSession = false;
+      authUI.end();
     }
   }
-  function togglePasswordVisibility(){
-    const input = document.getElementById('auth-password');
-    const btn = document.getElementById('auth-password-toggle');
-    const showing = input.type === 'text';
-    input.type = showing ? 'password' : 'text';
-    btn.innerHTML = icon(showing ? 'eye' : 'eyeOff', 18);
-    btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
-  }
-  function toggleResetPasswordVisibility(){
-    const input = document.getElementById('auth-reset-password');
-    const btn = document.getElementById('auth-reset-password-toggle');
-    const showing = input.type === 'text';
-    input.type = showing ? 'password' : 'text';
-    btn.innerHTML = icon(showing ? 'eye' : 'eyeOff', 18);
-    btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
-  }
+
   async function handleForgotPasswordSubmit(e){
     e.preventDefault();
-    const email = document.getElementById('auth-forgot-email').value.trim();
-    const errEl = document.getElementById('auth-forgot-error');
-    if(!email){ errEl.textContent = 'Enter your email.'; errEl.style.display = 'block'; return; }
-    const submitBtn = document.getElementById('auth-forgot-submit-btn');
-    // The button already disabled instantly before this round - the real gap was that a
-    // disabled button with unchanged text gives no sign anything is happening, so the real
-    // few-second wait for Supabase to queue the email (via Resend SMTP) reads as a frozen UI
-    // rather than a working one. Swap in "Sending..." the instant the tap registers, restore
-    // the original label if this errors back onto the same screen (a success instead navigates
-    // to the code screen, where this button no longer matters).
-    const originalText = submitBtn.textContent;
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Sending…';
+    if(authUI.busy) return;
+    const input = document.getElementById('auth-forgot-email');
+    const email = input.value.trim();
+    if(!email){ authUI.error('auth-forgot-error', 'Enter your email.', input); return; }
+    authUI.clearError('auth-forgot-error');
+    if(!authUI.begin('auth-forgot-submit-btn', 'Sending…')) return;
     try{
       const { error } = await window.trackrSync.client.auth.resetPasswordForEmail(email, {
         redirectTo: location.origin + location.pathname
       });
-      // Deliberately doesn't distinguish "no account with that email" from success - confirming
-      // or denying an email's existence to an unauthenticated caller is its own small leak.
-      if(error){ errEl.textContent = 'Something went wrong. Check your connection and try again.'; errEl.style.display = 'block'; return; }
+      if(error){ authUI.error('auth-forgot-error', 'Something went wrong. Check your connection and try again.'); return; }
+      // Supabase sends the same response whether the account exists or not.
+      await authUI.complete('Check your email');
       showAuthForgotCodeView(email);
     }catch(e){
-      errEl.textContent = 'Something went wrong. Check your connection and try again.'; errEl.style.display = 'block';
+      authUI.error('auth-forgot-error', 'Something went wrong. Check your connection and try again.');
     }finally{
-      submitBtn.disabled = false;
-      submitBtn.textContent = originalText;
+      authUI.end();
     }
   }
-  // Redeems the code from the reset email directly - no link, no navigation. Supabase's recovery
-  // email always carries this code (the {{ .Token }} template variable) alongside the
-  // confirmation link; verifyOtp() with type:'recovery' establishes exactly the same kind of
-  // live "recovery" session that clicking the link would, so the rest of the flow (set a new
-  // password, then sign out of the recovery session) is unchanged.
-  // Deliberately not assuming a fixed digit count - a real project's actual token length turned
-  // out to be 8 digits, not the 6 originally assumed here, and it isn't something this app
-  // controls or can query. Accepting a range instead of hardcoding one number.
+
   async function handleForgotCodeSubmit(e){
     e.preventDefault();
-    const code = document.getElementById('auth-forgot-code-input').value.trim();
-    const errEl = document.getElementById('auth-forgot-code-error');
-    if(!/^[0-9]{6,10}$/.test(code)){ errEl.textContent = 'Enter the code from your email.'; errEl.style.display = 'block'; return; }
-    if(!pendingForgotPasswordEmail){ errEl.textContent = 'Something went wrong — go back and re-enter your email.'; errEl.style.display = 'block'; return; }
-    const submitBtn = document.getElementById('auth-forgot-code-submit-btn');
-    submitBtn.disabled = true;
+    if(authUI.busy) return;
+    const input = document.getElementById('auth-forgot-code-input');
+    const code = input.value.trim();
+    if(!/^[0-9]{6,10}$/.test(code)){
+      authUI.error('auth-forgot-code-error', 'Enter the code from your email.', input);
+      return;
+    }
+    if(!pendingForgotPasswordEmail){
+      authUI.error('auth-forgot-code-error', 'Go back and re-enter your email.');
+      return;
+    }
+    authUI.clearError('auth-forgot-code-error');
+    if(!authUI.begin('auth-forgot-code-submit-btn', 'Verifying…')) return;
     try{
-      const { error } = await window.trackrSync.client.auth.verifyOtp({
+      const { data, error } = await window.trackrSync.client.auth.verifyOtp({
         email: pendingForgotPasswordEmail, token: code, type: 'recovery'
       });
-      // Log the raw Supabase error before showing the generic user-facing message - a prior
-      // round shipped this exact message with no way to tell WHY a genuinely correct code was
-      // rejected (wrong OTP type, expired, superseded by a resend, etc). Inspectable via
-      // Profile & Backup -> View Log without needing to reproduce with devtools attached.
-      if(error){
-        diagLogPage('auth:verifyOtp-recovery-failed', { code: error.code, status: error.status, message: error.message });
-        errEl.textContent = 'That code is incorrect or has expired.'; errEl.style.display = 'block'; return;
+      if(error || !data?.session?.user){
+        diagLogPage('auth:verifyOtp-recovery-failed', { code: error?.code, status: error?.status });
+        authUI.error('auth-forgot-code-error', 'That code is incorrect or has expired.', input);
+        return;
       }
-      showAuthResetPasswordView();
+      await authUI.complete('Code verified');
+      showAuthResetPasswordView(pendingForgotPasswordEmail);
     }catch(e){
-      errEl.textContent = 'Something went wrong. Check your connection and try again.'; errEl.style.display = 'block';
+      authUI.error('auth-forgot-code-error', 'Something went wrong. Check your connection and try again.');
     }finally{
-      submitBtn.disabled = false;
+      authUI.end();
     }
   }
+
+  async function signOutFromAuthLink(){
+    suppressNextSignedOutReload = true;
+    const auth = window.trackrSync.client.auth;
+    try{
+      const {error} = await auth.signOut();
+      if(error) await auth.signOut({scope:'local'});
+    }catch(e){}finally{
+      suppressNextSignedOutReload = false;
+    }
+  }
+
   async function handleResetPasswordSubmit(e){
     e.preventDefault();
-    const password = document.getElementById('auth-reset-password').value;
-    const errEl = document.getElementById('auth-reset-password-error');
-    if(!password || password.length<6){ errEl.textContent = 'Password must be at least 6 characters.'; errEl.style.display = 'block'; return; }
-    const submitBtn = document.getElementById('auth-reset-password-submit-btn');
-    submitBtn.disabled = true;
+    if(authUI.busy) return;
+    const input = document.getElementById('auth-reset-password');
+    const password = input.value;
+    if(password.length < input.minLength){
+      authUI.password(input.id).conceal();
+      authUI.password(input.id).drop();
+      authUI.error('auth-reset-password-error', 'Password must be at least 6 characters.', input);
+      return;
+    }
+    authUI.clearError('auth-reset-password-error');
+    if(!authUI.begin('auth-reset-password-submit-btn', 'Updating…', input.id)) return;
     try{
-      const { error } = await window.trackrSync.client.auth.updateUser({ password });
-      // Same unconditional error.message passthrough that showed a literal "{}" on signup once
-      // already - routed through the same authErrorMessage() readability guard rather than
-      // trusting Supabase's message is always human-readable.
-      if(error){ errEl.textContent = authErrorMessage(error, 'login'); errEl.style.display = 'block'; return; }
-      // The recovery link left a live session behind (that's how updateUser() above could act
-      // on this account at all) - sign out of it deliberately, matching the rest of this auth
-      // flow's pattern of never silently dropping someone into a session from an email-link
-      // click, and requiring an explicit login with the credentials they just set.
-      suppressNextSignedOutReload = true;
-      try{ await window.trackrSync.client.auth.signOut(); }catch(e2){}
+      const { data, error } = await window.trackrSync.client.auth.updateUser({ password });
+      if(error || !data?.user){
+        authUI.error('auth-reset-password-error', authErrorMessage(error, 'login', password), input);
+        return;
+      }
+      await Promise.all([signOutFromAuthLink(), authUI.complete('Password updated', input.id)]);
       if(history.replaceState) history.replaceState(null, '', location.pathname);
-      showAuthResetDoneView();
+      showAuthView('auth-reset-done-view', 'Password updated');
     }catch(e){
-      errEl.textContent = 'Something went wrong. Check your connection and try again.'; errEl.style.display = 'block';
+      authUI.error('auth-reset-password-error', 'Something went wrong. Check your connection and try again.');
     }finally{
-      submitBtn.disabled = false;
+      authUI.end();
     }
   }
+
   async function handleAuthSubmit(e){
     e.preventDefault();
-    const email = document.getElementById('auth-email').value.trim();
-    const password = document.getElementById('auth-password').value;
-    if(!email || !password){ showAuthError('Enter an email and password.'); return; }
-    const submitBtn = document.getElementById('auth-submit-btn');
-    // startAppForUser() now stays up through the full cloud pull before revealing anything (see
-    // its own comment on why - avoids flashing stale/zero data), which can take a real moment -
-    // this button needs to keep showing that something's happening for that whole stretch, the
-    // same "Sending…"-style treatment already used for the password-reset/PIN-recovery sends.
-    const originalText = submitBtn.textContent;
-    submitBtn.disabled = true;
-    submitBtn.textContent = authMode==='signup' ? 'Signing up…' : 'Logging in…';
+    if(authUI.busy) return;
+    const emailInput = document.getElementById('auth-email');
+    const passwordInput = document.getElementById('auth-password');
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+    clearAuthSubmitFeedback();
+    if(!email || !password){
+      authUI.error('auth-error', 'Enter an email and password.', !email ? emailInput : passwordInput);
+      return;
+    }
+    const signup = authMode === 'signup';
+    const context = signup ? 'signup' : 'login';
+    if(!authUI.begin('auth-submit-btn', signup ? 'Creating account…' : 'Logging in…', passwordInput.id)) return;
+    handlingAuthSession = true;
     try{
-      if(authMode==='signup'){
-        const { data, error } = await window.trackrSync.client.auth.signUp({ email, password });
-        if(error){
-          diagLogPage('auth:signup-failed', { code: error.code, status: error.status, message: error.message });
-          showAuthError(authErrorMessage(error, 'signup'));
+      const auth = window.trackrSync.client.auth;
+      const {data, error} = signup ? await auth.signUp({ email, password }) : await auth.signInWithPassword({ email, password });
+      if(error){
+        if(!signup && (error.code === 'email_not_confirmed' ||
+            error.message?.trim().toLowerCase() === 'email not confirmed')){
+          showAuthCheckInboxView(email);
           return;
         }
-        if(data.session){
-          diagLogPage('auth:signup-succeeded', { autoConfirmed: true });
-          await startAppForUser(data.session.user);
-        } else {
-          diagLogPage('auth:signup-succeeded', { autoConfirmed: false });
-          showAuthCheckInboxView(email);
-        }
-      } else {
-        const { data, error } = await window.trackrSync.client.auth.signInWithPassword({ email, password });
-        if(error){ showAuthError(authErrorMessage(error, 'login')); return; }
-        await startAppForUser(data.session.user);
+        if(signup) diagLogPage('auth:signup-failed', { code: error.code, status: error.status });
+        const duplicate = signup && isDuplicateSignupError(error);
+        authUI.error('auth-error', authErrorMessage(error, context, password), duplicate ? emailInput : passwordInput);
+        document.getElementById('auth-existing-actions').hidden = !duplicate;
+        return;
       }
-    } catch(e){
-      if(authMode==='signup') diagLogPage('auth:signup-threw', e && e.message);
-      showAuthError('Something went wrong. Check your connection and try again.');
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.textContent = originalText;
+      const user = data?.session?.user;
+      if(signup && !data?.session && data?.user){
+        const identities = data.user.identities;
+        // A confirmed duplicate or an invited user can have a redacted response.
+        // Only advance automatically when this signup reports an email identity.
+        if(!Array.isArray(identities) || !identities.some(identity => identity?.provider === 'email')){
+          authUI.error('auth-error', 'You may already have an account. Log in or reset your password to continue.');
+          document.getElementById('auth-existing-actions').hidden = false;
+          return;
+        }
+      }
+      if(signup && data?.user) diagLogPage('auth:signup-accepted', { hasSession: Boolean(user) });
+      if(user){
+        await authUI.complete(signup ? 'Account created' : 'Logged in', passwordInput.id, {holdCheck: signup});
+        await startAppForUser(user);
+      }else if(signup && data?.user){
+        await authUI.complete('Request received', passwordInput.id, {holdCheck: true});
+        showAuthCheckInboxView(email);
+      }else{
+        authUI.error('auth-error', authErrorMessage(null, context));
+      }
+    }catch(e){
+      if(signup) diagLogPage('auth:signup-threw', { name: e?.name });
+      authUI.error('auth-error', 'Something went wrong. Check your connection and try again.');
+    }finally{
+      handlingAuthSession = false;
+      authUI.end();
     }
   }
   // Trackr is often shared across devices/people - logging out must not leave the previous
@@ -7622,7 +7596,8 @@
     const bal = document.getElementById('home-balance');
     if(bal){ bal.classList.add('skeleton'); bal.textContent = 'Loading…'; }
   }
-  // Both the explicit post-signIn call (handleAuthSubmit) and the onAuthStateChange SIGNED_IN
+  // The auth listener can also start the app for a restored or cross-tab session.
+  // Both the explicit app start and the onAuthStateChange SIGNED_IN
   // listener below can end up calling this for the very same login - confirmed via View Log: a
   // "reauth" reveal logged a zero balance, immediately followed by a "first-start" reveal with
   // the correct one, meaning two concurrent runs were racing on the same shared transactions/
@@ -7728,15 +7703,25 @@
     preloadSfx();
     injectIcons(); // auth screen needs its icon before a session check even resolves
     document.getElementById('auth-form').addEventListener('submit', handleAuthSubmit);
-    document.getElementById('auth-toggle-mode-btn').addEventListener('click', ()=> showAuthOverlay(authMode==='login' ? 'signup' : 'login'));
-    document.getElementById('auth-skip-btn').addEventListener('click', async ()=>{
-      try{ await window.storage.set('skippedLogin', 'true'); }catch(e){}
-      startAppForUser(null);
+    document.getElementById('auth-email').addEventListener('input', () => {
+      if(!document.getElementById('auth-existing-actions').hidden) clearAuthSubmitFeedback();
     });
-    document.getElementById('auth-password-toggle').addEventListener('click', togglePasswordVisibility);
+    document.getElementById('auth-toggle-mode-btn').addEventListener('click', ()=> showAuthOverlay(authMode==='login' ? 'signup' : 'login'));
+    document.getElementById('auth-existing-login-btn').addEventListener('click', ()=> showAuthOverlay('login'));
+    document.getElementById('auth-existing-reset-btn').addEventListener('click', showAuthForgotView);
+    document.getElementById('auth-skip-btn').addEventListener('click', async ()=>{
+      if(!authUI.begin('auth-skip-btn', 'Opening Trackr…')) return;
+      try{
+        try{ await window.storage.set('skippedLogin', 'true'); }catch(e){}
+        await startAppForUser(null);
+      }finally{
+        authUI.end();
+      }
+    });
     document.getElementById('auth-resend-btn').addEventListener('click', handleResendConfirmation);
     document.getElementById('auth-signupcode-form').addEventListener('submit', handleSignupCodeSubmit);
     document.getElementById('auth-checkinbox-back-btn').addEventListener('click', ()=> showAuthOverlay('login'));
+    document.getElementById('auth-checkinbox-reset-btn').addEventListener('click', showAuthForgotView);
     document.getElementById('auth-confirmed-login-btn').addEventListener('click', ()=> showAuthOverlay('login'));
     document.getElementById('auth-forgot-password-btn').addEventListener('click', showAuthForgotView);
     document.getElementById('auth-forgot-back-btn').addEventListener('click', ()=> showAuthOverlay('login'));
@@ -7744,7 +7729,6 @@
     document.getElementById('auth-forgot-form').addEventListener('submit', handleForgotPasswordSubmit);
     document.getElementById('auth-forgot-code-form').addEventListener('submit', handleForgotCodeSubmit);
     document.getElementById('auth-forgot-code-resend-btn').addEventListener('click', handleResendForgotCode);
-    document.getElementById('auth-reset-password-toggle').addEventListener('click', toggleResetPasswordVisibility);
     document.getElementById('auth-reset-password-form').addEventListener('submit', handleResetPasswordSubmit);
     document.getElementById('auth-reset-done-login-btn').addEventListener('click', ()=> showAuthOverlay('login'));
     // Long-press-the-logo shortcut to View Log from the auth screen - the only path a signed-out
@@ -7779,38 +7763,42 @@
       brandMark.addEventListener('touchcancel', clear);
     })();
 
-    // A confirmation-link click lands back here with the email-verification token still
-    // in the URL — createClient() above auto-detects it and would otherwise silently log
-    // the user straight into a live session. Discard that session and show an explicit
-    // "confirmed, now log in" screen instead, per the redesigned flow.
-    if(window.trackrSync.cameFromEmailConfirmation){
-      try{ await window.trackrSync.client.auth.signOut(); }catch(e){}
-      if(history.replaceState) history.replaceState(null, '', location.pathname);
-      fadeOutLoadingOverlay();
-      showAuthConfirmedView();
-      return;
-    }
-    // A password-reset link lands back here the same way, EXCEPT the live "recovery" session
-    // it establishes needs to stay intact - handleResetPasswordSubmit() below calls
-    // updateUser() using exactly that session, and only signs out once the new password is
-    // actually set.
-    if(window.trackrSync.cameFromPasswordRecovery){
-      if(history.replaceState) history.replaceState(null, '', location.pathname);
-      fadeOutLoadingOverlay();
-      showAuthResetPasswordView();
-      return;
-    }
-
-    window.trackrSync.client.auth.onAuthStateChange((event, session)=>{
-      if(event==='SIGNED_IN' && session && session.user && !appStarted){
+    const {client, authLink} = window.trackrSync;
+    const fromAuthLink = authLink.type === 'signup' || authLink.type === 'recovery';
+    handlingAuthSession = fromAuthLink;
+    client.auth.onAuthStateChange((event, session)=>{
+      if(event === 'SIGNED_IN' && session?.user && !appStarted && !handlingAuthSession){
         startAppForUser(session.user);
-      } else if(event==='SIGNED_OUT'){
+      }else if(event === 'SIGNED_OUT' && !suppressNextSignedOutReload){
         appStarted = false;
         currentUser = null;
-        if(suppressNextSignedOutReload){ suppressNextSignedOutReload = false; return; }
         location.reload();
       }
     });
+
+    if(fromAuthLink){
+      let callbackUser = null;
+      try{
+        const {error} = await client.auth.initialize();
+        if(!error && authLink.hasCredentials){
+          const {data} = await client.auth.getSession();
+          callbackUser = data?.session?.user;
+        }
+      }catch(e){}
+      if(history.replaceState) history.replaceState(null, '', location.pathname);
+      if(!callbackUser){
+        showAuthOverlay('login');
+        authUI.error('auth-error', 'This email link is invalid or expired. Request a new code to continue.');
+      }else if(authLink.type === 'signup'){
+        await signOutFromAuthLink();
+        showAuthView('auth-confirmed-view', 'Email confirmed');
+      }else{
+        showAuthResetPasswordView(callbackUser.email);
+      }
+      fadeOutLoadingOverlay();
+      handlingAuthSession = false;
+      return;
+    }
 
     let session = null;
     try{
@@ -7976,16 +7964,30 @@
   let dismissedUpdate;
   let updateTimeout;
   let swRegistration = null;
-  function getRunningSwVersion(){
-    return new Promise((resolve) => {
-      if(!('serviceWorker' in navigator) || !navigator.serviceWorker.controller){ resolve(null); return; }
+  function releaseLabel(build){
+    const match = /^v(\d+)$/.exec(build);
+    const number = match ? Number(match[1]) : 0;
+    if(number < 103) return build;
+    return `v${Math.floor(number / 100)}.${String(number % 100).padStart(2, '0')}`;
+  }
+
+  function getSwBuild(worker = navigator.serviceWorker?.controller){
+    if(!worker) return Promise.resolve(null);
+    return new Promise(resolve => {
       const channel = new MessageChannel();
-      const timer = setTimeout(()=> resolve(null), 1500);
-      channel.port1.onmessage = (e) => { clearTimeout(timer); resolve(e.data && e.data.version || null); };
-      navigator.serviceWorker.controller.postMessage({ type:'GET_VERSION' }, [channel.port2]);
+      const finish = build => {
+        clearTimeout(timer);
+        channel.port1.close();
+        resolve(build);
+      };
+      const timer = setTimeout(() => finish(null), 1500);
+      channel.port1.onmessage = event => finish(event.data?.version || null);
+      try{ worker.postMessage({type:'GET_VERSION'}, [channel.port2]); }
+      catch(e){ finish(null); }
     });
   }
   const updateBanner = document.getElementById('sw-update-banner');
+  const updateTitle = document.getElementById('sw-update-title');
   const updateButton = document.getElementById('sw-update-btn');
   const updateLater = document.getElementById('sw-update-dismiss');
   const updateNote = document.getElementById('sw-update-note');
@@ -8008,7 +8010,15 @@
   function showUpdateBanner(reg, reloadReady = false, manual = false){
     const worker = reloadReady ? navigator.serviceWorker.controller : reg?.waiting;
     if(!worker || (!manual && worker === dismissedUpdate)) return;
-    if(!updateOffer || updateOffer.worker !== worker) setUpdateNote('');
+    if(updateOffer?.worker !== worker){
+      setUpdateNote('');
+      updateTitle.textContent = 'Update available';
+      getSwBuild(worker).then(build => {
+        if(!build || updateOffer?.worker !== worker) return;
+        updateTitle.textContent = `Trackr ${releaseLabel(build)} is available`;
+        positionUpdateBanner();
+      });
+    }
     updateOffer = {worker, reloadReady, reg};
     updateBanner.hidden = false;
     positionUpdateBanner();
@@ -8193,17 +8203,20 @@
   /* ---------- Manual "Check for Updates" (Profile & Backup) ---------- */
   const checkUpdateBtn = document.getElementById('check-update-btn');
   const appVersionNote = document.getElementById('app-version-note');
+  if(appVersionNote && pageBuildVersion){
+    appVersionNote.textContent = `Running Trackr ${releaseLabel(pageBuildVersion)}. Checks for updates automatically, or check now.`;
+  }
   async function updateVersionDisplay(checked = false){
     if(!appVersionNote) return;
-    const worker = await getRunningSwVersion();
+    const worker = await getSwBuild();
     if(pageBuildVersion && worker && Number(worker.slice(1)) > Number(pageBuildVersion.slice(1))){
-      appVersionNote.textContent = `This tab is running ${pageBuildVersion}. Choose Update now to load ${worker}.`;
+      appVersionNote.textContent = `This tab is running ${releaseLabel(pageBuildVersion)}. Choose Update now to load ${releaseLabel(worker)}.`;
       showUpdateBanner(swRegistration, true, checked);
       return;
     }
-    const version = pageBuildVersion || worker;
-    if(checked) appVersionNote.textContent = version ? `You're on the latest version (build ${version}).` : "You're on the latest version.";
-    else if(version) appVersionNote.textContent = `Running build ${version} on this device. Checks for updates automatically, or check now.`;
+    const version = releaseLabel(pageBuildVersion || worker);
+    if(checked) appVersionNote.textContent = version ? `You're on the latest version (${version}).` : "You're on the latest version.";
+    else if(version) appVersionNote.textContent = `Running Trackr ${version}. Checks for updates automatically, or check now.`;
   }
   if(checkUpdateBtn){
     checkUpdateBtn.addEventListener('click', async () => {
@@ -8376,7 +8389,7 @@
     push('devicePixelRatio', window.devicePixelRatio);
     push('userAgent', navigator.userAgent);
     push('Page build', pageBuildVersion || '(unversioned page)');
-    push('SW_VERSION (running)', await getRunningSwVersion() || '(none - no active controller)');
+    push('SW_VERSION (running)', await getSwBuild() || '(none - no active controller)');
 
     section('VIEWPORT');
     push('window.innerWidth / innerHeight', `${window.innerWidth} / ${window.innerHeight}`);
