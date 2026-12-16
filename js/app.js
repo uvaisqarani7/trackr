@@ -1560,7 +1560,7 @@
   }
 
   let openingMotion;
-  async function fadeOutLoadingOverlay(present, {whileSignedOut = false} = {}){
+  async function revealStartupDestination(present, {whileSignedOut = false} = {}){
     const el = document.getElementById('loading-overlay');
     if(!el || el.style.display === 'none'){
       present();
@@ -1571,7 +1571,7 @@
       const dot = el.querySelector('.opening-dot');
       let settle;
       try{ settle = dot.getAnimations?.().find(animation => animation.animationName === 'signature-dot'); }catch(e){}
-      openingMotion = Promise.resolve(waitForOpeningMotion(settle, 700));
+      openingMotion = Promise.resolve(waitForOpeningMotion(settle, 880));
     }
     await openingMotion;
     if(whileSignedOut && appStarted) return;
@@ -1582,19 +1582,44 @@
     el.setAttribute('data-leaving', '');
     document.documentElement.removeAttribute('data-opening');
     present();
-    window.trackrAppearance.finishOpening();
-    let fade;
+    let travel, wipe;
     try{
-      if(el.animate && !reducedMotion.matches && !document.hidden){
-        fade = el.animate([{opacity:1}, {opacity:0}], {duration:300, easing:'ease-in-out', fill:'forwards'});
-        await waitForOpeningMotion(fade, 350);
+      if(!el.animate || reducedMotion.matches || document.hidden) return;
+      const width = el.clientWidth, height = el.clientHeight;
+      const x = Math.min(width * .14, 144), y = height * .22;
+      // Subtract a circle from the cover so the prepared screen appears through it.
+      function aperture(radius){
+        const diameter = radius * 2;
+        return `path(evenodd, "M 0 0 H ${width} V ${height} H 0 Z M ${x - radius} ${y} a ${radius} ${radius} 0 1 0 ${diameter} 0 a ${radius} ${radius} 0 1 0 ${-diameter} 0 Z")`;
       }
+      const closed = aperture(0);
+      if(!CSS.supports('clip-path', closed)) return;
+      const logo = el.querySelector('.trackr-monogram');
+      const {offsetLeft, offsetTop, offsetWidth, offsetHeight} = logo;
+      const dx = x - offsetLeft - offsetWidth / 2, dy = y - offsetTop - offsetHeight / 2;
+      const travelDuration = 220, wipeDuration = 490;
+      travel = logo.animate(
+        [{transform:'none'}, {transform:`translate(${dx}px, ${dy}px) scale(.38)`}],
+        {duration:travelDuration, easing:'cubic-bezier(.32,.02,.24,1)', fill:'forwards'}
+      );
+      await waitForOpeningMotion(travel, travelDuration + 80);
+      if(reducedMotion.matches || document.hidden) return;
+
+      const radius = Math.hypot(width - x, height - y) + 2;
+      window.trackrAppearance.finishOpening();
+      wipe = el.animate(
+        [{clipPath:closed}, {clipPath:aperture(radius)}],
+        {duration:wipeDuration, easing:'cubic-bezier(.36,.04,.39,1)', fill:'forwards'}
+      );
+      await waitForOpeningMotion(wipe, wipeDuration + 80);
     }catch(e){
       // The destination is already prepared. Motion failures should release the cover.
     }finally{
       el.style.display = 'none';
-      fade?.cancel();
+      travel?.cancel();
+      wipe?.cancel();
       for(const name of ['data-intro', 'data-ready', 'data-leaving']) el.removeAttribute(name);
+      window.trackrAppearance.finishOpening();
     }
   }
   // Re-plays the shared viewFadeIn animation on an element whose CONTENT just changed in place
@@ -7742,7 +7767,7 @@
       if(!state.calculatorOpen){ closeCalculator(); }
       if(state.tab) renderTabUI(state.tab, state.sub);
     });
-    await fadeOutLoadingOverlay(() => {
+    await revealStartupDestination(() => {
       if(settings.appLockEnabled && settings.appLockPin){ lockApp(); } else { resetAppLockTimer(); }
     });
     resetHideBalancesTimer();
@@ -7840,7 +7865,7 @@
       }catch(e){}
       if(history.replaceState) history.replaceState(null, '', location.pathname);
       if(callbackUser && authLink.type === 'signup') await signOutFromAuthLink();
-      await fadeOutLoadingOverlay(() => {
+      await revealStartupDestination(() => {
         if(!callbackUser){
           showAuthOverlay('login');
           authUI.error('auth-error', 'This email link is invalid or expired. Request a new code to continue.');
@@ -7878,7 +7903,7 @@
     if(skippedLogin){
       await startAppForUser(null);
     } else {
-      await fadeOutLoadingOverlay(() => showAuthOverlay('login'), {whileSignedOut:true});
+      await revealStartupDestination(() => showAuthOverlay('login'), {whileSignedOut:true});
     }
   }
 

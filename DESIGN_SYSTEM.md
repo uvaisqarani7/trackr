@@ -20,9 +20,11 @@ This guide describes Trackr’s Ember design. Its visual reference is CodeXr UI 
 
 ## Signature Dot opening
 
-On a new document, show the existing Outfit monogram on charcoal with a restrained warm glow. The coral dot appears over the first 150 ms. From 150 to 450 ms, the letters emerge while the dot follows a curve to the original period position. The dot settles with a small ripple by 650 ms. When the dashboard, auth screen or PIN gate is ready, fade the cover over 300 ms as the destination begins its existing entrance. A slower startup holds the completed mark with a short loading line.
+On a new document, bring in the separated Outfit letters and coral dot against charcoal over the first 112 ms. The letters sweep in from the upper left while the dot arcs up from the lower right. By 560 ms they settle into Trackr’s monogram as the coral glow softens. Hold the completed mark for at least 240 ms. If startup takes longer, keep the mark still and show a short loading line.
 
-The opening surface and the PWA manifest share the same charcoal base. Browser and operating-system splash graphics remain platform-controlled. Restore the destination’s chrome color at handoff. Reduced motion uses a static mark with immediate handoff, and the sign-out cover retains its regular loading treatment.
+Once Home, sign-in or the PIN gate is ready, move and shrink the mark toward the upper left over 220 ms. Open a circle from that point over 490 ms to reveal the prepared screen. The opening runs for about 1.51 seconds when the destination is ready by the end of the hold.
+
+The opening surface and the PWA manifest share the same charcoal base. Browser and operating-system splash graphics remain platform-controlled. Restore the destination’s chrome color as the circle opens. Reduced motion uses a static mark with immediate handoff on readiness. If motion is unavailable or interrupted, release the cover safely. The sign-out cover retains its regular loading treatment.
 
 ## Authentication
 
