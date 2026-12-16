@@ -1,12 +1,20 @@
 # Trackr progress
 
-## v103 final authentication motion
+## v1.04 revealed password motion and release labels
 
-In v102, successful OTP verification displayed a brief button result before starting the app. It skipped the field’s success effect. V103 plays the existing green wave, check and ripple on the verification field. Request acceptance, verified OTP and immediate-session signup hold the finished check before the next screen. The app’s existing session handling starts the dashboard after playback.
+Short revealed passwords with simple ASCII characters follow the same quadratic curve as masked dots. The native input retains editing, focus, caret and selection. Browser rendering handles active selection, composition, complex text, autofill and forced colors. Trackr keeps the decorative text only in the canvas and synchronously clears it when a password is masked, erased or dismissed.
+
+v1.03 identifies internal build `v103`. v1.04 uses internal build `v104`. Profile & Backup and update banners show the release label, while asset URLs, cache names and update comparisons use the internal build. Installed copies upgrade through the normal update flow with existing device and account data.
+
+Desktop and mobile Chromium checked intermediate revealed text positions against the same curve as the masked dots. The v1.03 install upgraded to v1.04 with the offline guest ledger, signed-in fixture session and saved theme intact. The 14 Node regressions and 38 browser money checks passed. [PR #96](https://github.com/uvaisqarani7/trackr/pull/96) awaits physical-device approval.
+
+## v1.03 final authentication motion
+
+In v102, successful OTP verification displayed a brief button result before starting the app. It skipped the field’s success effect. v1.03 plays the existing green wave, check and ripple on the verification field. Request acceptance, verified OTP and immediate-session signup hold the finished check before the next screen. The app’s existing session handling starts the dashboard after playback.
 
 The password reveal uses a short ink transition and preserves the native caret, selection and keyboard focus when the eye is tapped from the field. Revealed characters keep the native input’s straight baseline. The elastic outline and masked dots keep their existing motion. Trackr’s protected Saved email cue now uses the normal input ink. Managed Chromium disables live Google Password Manager testing, so autofill checks used protected and committed browser fixtures.
 
-Isolated GoTrue and desktop and touch Chromium checks examined intermediate animation frames, an extended ripple with a keyboard-height viewport, and dashboard startup after verified signup. The shell version and asset hashes were updated. The v102 to v103 upgrade retained offline guest data, a signed-in fixture session and the saved theme. All 14 Node regressions and 38 browser money checks passed. [PR #96](https://github.com/uvaisqarani7/trackr/pull/96) awaits physical-device approval.
+Isolated GoTrue and desktop and touch Chromium checks examined intermediate animation frames, an extended ripple with a keyboard-height viewport, and dashboard startup after verified signup. The shell version and asset hashes were updated. The upgrade from v102 to v1.03 retained offline guest data, a signed-in fixture session and the saved theme. All 14 Node regressions and 38 browser money checks passed. [PR #96](https://github.com/uvaisqarani7/trackr/pull/96) awaits physical-device approval.
 
 ## v102 signup warning and verification resumption
 

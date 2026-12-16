@@ -24,7 +24,7 @@
     return 'fair';
   }
 
-  function makeAuthField(input, reducedMotion, icon) {
+  function makeAuthField(input, reducedMotion, forcedColors, icon) {
     const field = input.parentElement;
     const view = field.closest('.auth-view');
     const overlay = field.closest('.auth-screen');
@@ -52,6 +52,7 @@
     let phaseStart;
     let masked = false;
     let previewing = false;
+    let composing = false;
 
     function bendAt(time) {
       return mix(bendFrom, bendTo, spring(clamp((time - bendStart) / 360)));
@@ -93,7 +94,7 @@
 
     function refresh() {
       const now = performance.now();
-      // The native input owns the password. The canvas receives only its length and a rating.
+      // Masked drawing uses only the password length and strength rating.
       const length = input.value.length;
       const autofilled = Boolean(eye && isAutofilled(input));
       const wasPreviewing = previewing;
@@ -134,6 +135,52 @@
       schedule();
     }
 
+    function textY(x, bend, radius) {
+      const progress = clamp((x - 1 - radius) / (width - 2 - 2 * radius));
+      return height / 2 + .72 * 4 * progress * (1 - progress) * bend;
+    }
+
+    function clearCurvedText() {
+      if (!field.hasAttribute('data-curved-text')) return;
+      field.removeAttribute('data-curved-text');
+      dots.save();
+      dots.setTransform(1, 0, 0, 1, 0, 0);
+      dots.clearRect(0, 0, dots.canvas.width, dots.canvas.height);
+      dots.restore();
+    }
+
+    function drawRevealedText(bend, radius) {
+      // Use the native renderer when it needs to shape text or paint a selection or IME.
+      const eligible = eye && input.type === 'text' && !phase && !composing && !forcedColors.matches &&
+        !isAutofilled(input) && input.selectionStart === input.selectionEnd && 'fontKerning' in dots;
+      const value = eligible ? input.value : '';
+      if (!/^[ -~]{1,64}$/.test(value)) {
+        field.removeAttribute('data-curved-text');
+        return;
+      }
+
+      const style = getComputedStyle(input);
+      dots.save();
+      dots.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      dots.fontKerning = 'none';
+      dots.textBaseline = 'middle';
+      dots.fillStyle = colors.ink;
+      dots.beginPath();
+      dots.rect(textLeft, 0, textRight - textLeft, height);
+      dots.clip();
+      let left = textLeft - input.scrollLeft;
+      for (const character of value) {
+        const advance = dots.measureText(character).width;
+        if (left >= textRight) break;
+        if (left + advance > textLeft) {
+          dots.fillText(character, left, textY(left + advance / 2, bend, radius));
+        }
+        left += advance;
+      }
+      dots.restore();
+      field.setAttribute('data-curved-text', '');
+    }
+
     function draw(time) {
       frame = 0;
       if (!width || view.hidden || overlay.hidden) return;
@@ -161,6 +208,7 @@
       drawOutline(bottom, tilt, bend, radius, focused, showRail, rail);
 
       dots.clearRect(0, 0, width, height + 31);
+      drawRevealedText(bend, radius);
       if (masked && previewing) {
         dots.fillStyle = colors.fill;
         dots.fillRect(textLeft - 2, 5, textRight - textLeft + 4, height - 11);
@@ -178,8 +226,7 @@
         }
         for (let index = 0; index < size; index++) {
           const x = textLeft + (first + index + .5) * stride - scroll;
-          const progress = clamp((x - 1 - radius) / (width - 2 - 2 * radius));
-          const y = height / 2 + .72 * 4 * progress * (1 - progress) * bend;
+          const y = textY(x, bend, radius);
           if (success) {
             const wave = Math.exp(-Math.pow((index / Math.max(1, size - 1) - (elapsed / 280 - .12)) / .24, 2));
             const gather = clamp((elapsed - 210) / (waveDuration - 210));
@@ -259,6 +306,7 @@
     function setVisibility(show) {
       const type = show ? 'text' : 'password';
       if (input.type !== type) {
+        clearCurvedText();
         const {selectionStart, selectionEnd, selectionDirection, scrollLeft} = input;
         input.type = type;
         if (selectionStart !== null) input.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
@@ -273,6 +321,8 @@
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
       phase = undefined;
+      composing = false;
+      clearCurvedText();
       delete field.dataset.motion;
       input.value = '';
       if (eye) setVisibility(false);
@@ -306,7 +356,19 @@
       if (holdCheck && !reducedMotion.matches && document.visibilityState !== 'hidden') await delay(160);
     }
 
-    for (const event of ['input', 'change', 'select', 'selectionchange', 'keyup', 'click', 'scroll']) {
+    input.addEventListener('input', () => {
+      clearCurvedText();
+      refresh();
+    });
+    input.addEventListener('compositionstart', () => {
+      composing = true;
+      clearCurvedText();
+    });
+    input.addEventListener('compositionend', () => {
+      composing = false;
+      refresh();
+    });
+    for (const event of ['change', 'select', 'selectionchange', 'keyup', 'click', 'scroll']) {
       input.addEventListener(event, refresh);
     }
     input.addEventListener('animationstart', event => {
@@ -323,11 +385,12 @@
       clear,
       resize,
       refresh,
+      clearCurvedText,
       element: field,
       drop,
       celebrate,
       conceal() { if (eye && input.type === 'text') setVisibility(false); },
-      forgetValue() { input.value = ''; },
+      forgetValue() { clearCurvedText(); input.value = ''; },
       setFeedback(enabled) {
         feedback = enabled;
         hint.hidden = !enabled;
@@ -342,9 +405,10 @@
     const status = document.getElementById('auth-status');
     const card = overlay.querySelector('.auth-card');
     const viewport = window.visualViewport;
+    const forcedColors = window.matchMedia('(forced-colors: active)');
     const emails = overlay.querySelectorAll('.auth-email-field input');
     const fields = new Map(Array.from(overlay.querySelectorAll(':is(.auth-password-field, .auth-verification-field) input'),
-      input => [input.id, makeAuthField(input, reducedMotion, icon)]));
+      input => [input.id, makeAuthField(input, reducedMotion, forcedColors, icon)]));
     let activeView;
     let operation;
     let cardMotion;
@@ -557,6 +621,13 @@
         if (event.animationName === 'auth-autofill-detected') syncEmailPreview(input);
       });
     }
+    window.addEventListener('pagehide', () => {
+      for (const field of fields.values()) field.conceal();
+    });
+    forcedColors.addEventListener('change', () => {
+      for (const field of fields.values()) field.clearCurvedText();
+      syncSavedFields();
+    });
     window.addEventListener('pageshow', syncSavedFields);
     window.addEventListener('focus', syncSavedFields);
     overlay.addEventListener('keydown', event => {

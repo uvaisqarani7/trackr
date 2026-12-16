@@ -1,4 +1,4 @@
-const SW_VERSION = 'v103';
+const SW_VERSION = 'v104';
 const CACHE_NAME = 'trackr-' + SW_VERSION;
 const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
 // Bump the shell version alongside the versioned local asset URLs in index.html.
@@ -8,7 +8,7 @@ const CORE_ASSETS = {
   'css/styles.css': 'sha256-P/uUbAwhzwiXN7d7vFr6491TLKVXp2c6ILparrx/P7U=',
   'css/ember.css': 'sha256-lnAnMaOdCJtG6kUqwJJnSTcWcIepyymQt0v/0/mMpas=',
   'css/form-pickers.css': 'sha256-ovxcDoBOHzoVpfqiICcURgwb37Mnu2oiaENn+6AieGU=',
-  'css/auth.css': 'sha256-LCBBunXsewn4hfQMopL1U4bCIwy3cO9tuHXV6ITFaUg=',
+  'css/auth.css': 'sha256-7fPKJuRYYH9F1KUDu8FJ2dmPV6MvRizCPaOc12ZkIHY=',
   'css/interactions.css': 'sha256-gM/jzFSSW0oohmetpwMzK495pVHZ/7q6RHqIANy7x+A=',
   'js/money-math.js': 'sha256-erkeZWkFsIU0y/5XUOo63eg4/4PjpOVn1l2PTrivoIY=',
   'js/storage.js': 'sha256-+xoNLCHAGTpF0rroNmVPZVXhqLVZ8bNMiQjSVDoNQSs=',
@@ -17,8 +17,8 @@ const CORE_ASSETS = {
   'js/overview.js': 'sha256-sR8JxqnDCLbD+nOM0F6hylrLReRs0oN78YEUFyGQG5Y=',
   'js/form-pickers.js': 'sha256-06Za/7bgRypz7lUAVA6WYh0pwY3FAF3KygiXIilZnVA=',
   'js/interactions.js': 'sha256-v+q962cIdBWODzj//JKeJ1bBL4TfqgG5EgA0rqIkS0E=',
-  'js/auth.js': 'sha256-pmlnFX2F75DkvQD3QxQ7GeiiH2BBVkOdhwtgvgkB4E4=',
-  'js/app.js': 'sha256-KqWNVdGjLuKOk6lEnhAmbYwJzhw+vGcPs3wxXD92e08='
+  'js/auth.js': 'sha256-dLANecbShKma6bBUazAzAWMFP8+klcXW/cgF8goMdf4=',
+  'js/app.js': 'sha256-4nRE5JGIxnUAwwB3qLTjY1SVwZqQczasi4md29zk1vM='
 };
 const OPTIONAL_FILES = ['fonts/outfit-variable.woff2', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 const scope = self.registration.scope;

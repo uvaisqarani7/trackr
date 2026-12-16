@@ -225,11 +225,19 @@
   -webkit-text-fill-color: transparent;
 }
 :is(.auth-password-field, .auth-verification-field)[data-motion="success"] .auth-input { visibility: hidden; }
-.auth-verification-field:not([data-motion="success"]) canvas,
-.auth-password-field:has(.auth-input[type="text"]) .auth-password-dots { visibility: hidden; }
+.auth-verification-field:not([data-motion="success"]) canvas { visibility: hidden; }
+
+.auth-password-field .auth-input[type="text"] {
+  font-kerning: none;
+  font-variant-ligatures: none;
+}
+.auth-password-field[data-curved-text] .auth-input[type="text"]:not(:is(:autofill, :-webkit-autofill)) {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .auth-password-field .auth-input[type="text"]:not(:is(:autofill, :-webkit-autofill)) {
+  .auth-password-field:not([data-curved-text]) .auth-input[type="text"]:not(:is(:autofill, :-webkit-autofill)) {
     animation: auth-reveal-ink .16s ease-out;
   }
 }
@@ -436,6 +444,10 @@
   .auth-screen, .auth-card { background: Canvas; color: CanvasText; }
   .auth-card, .auth-brand, .auth-action, .auth-guest { border-color: ButtonText; }
   .auth-input[data-autofill-preview] + .auth-email-preview { display: none; }
+  .auth-password-field[data-curved-text] .auth-input[type="text"]:not(:is(:autofill, :-webkit-autofill)) {
+    color: FieldText;
+    -webkit-text-fill-color: FieldText;
+  }
   :is(.auth-password-field, .auth-verification-field) canvas { display: none; }
   .auth-password-field[data-elastic] .auth-input,
   .auth-password-field[data-elastic] .auth-input:is(:autofill, :-webkit-autofill) {

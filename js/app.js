@@ -7964,16 +7964,30 @@
   let dismissedUpdate;
   let updateTimeout;
   let swRegistration = null;
-  function getRunningSwVersion(){
-    return new Promise((resolve) => {
-      if(!('serviceWorker' in navigator) || !navigator.serviceWorker.controller){ resolve(null); return; }
+  function releaseLabel(build){
+    const match = /^v(\d+)$/.exec(build);
+    const number = match ? Number(match[1]) : 0;
+    if(number < 103) return build;
+    return `v${Math.floor(number / 100)}.${String(number % 100).padStart(2, '0')}`;
+  }
+
+  function getSwBuild(worker = navigator.serviceWorker?.controller){
+    if(!worker) return Promise.resolve(null);
+    return new Promise(resolve => {
       const channel = new MessageChannel();
-      const timer = setTimeout(()=> resolve(null), 1500);
-      channel.port1.onmessage = (e) => { clearTimeout(timer); resolve(e.data && e.data.version || null); };
-      navigator.serviceWorker.controller.postMessage({ type:'GET_VERSION' }, [channel.port2]);
+      const finish = build => {
+        clearTimeout(timer);
+        channel.port1.close();
+        resolve(build);
+      };
+      const timer = setTimeout(() => finish(null), 1500);
+      channel.port1.onmessage = event => finish(event.data?.version || null);
+      try{ worker.postMessage({type:'GET_VERSION'}, [channel.port2]); }
+      catch(e){ finish(null); }
     });
   }
   const updateBanner = document.getElementById('sw-update-banner');
+  const updateTitle = document.getElementById('sw-update-title');
   const updateButton = document.getElementById('sw-update-btn');
   const updateLater = document.getElementById('sw-update-dismiss');
   const updateNote = document.getElementById('sw-update-note');
@@ -7996,7 +8010,15 @@
   function showUpdateBanner(reg, reloadReady = false, manual = false){
     const worker = reloadReady ? navigator.serviceWorker.controller : reg?.waiting;
     if(!worker || (!manual && worker === dismissedUpdate)) return;
-    if(!updateOffer || updateOffer.worker !== worker) setUpdateNote('');
+    if(updateOffer?.worker !== worker){
+      setUpdateNote('');
+      updateTitle.textContent = 'Update available';
+      getSwBuild(worker).then(build => {
+        if(!build || updateOffer?.worker !== worker) return;
+        updateTitle.textContent = `Trackr ${releaseLabel(build)} is available`;
+        positionUpdateBanner();
+      });
+    }
     updateOffer = {worker, reloadReady, reg};
     updateBanner.hidden = false;
     positionUpdateBanner();
@@ -8181,17 +8203,20 @@
   /* ---------- Manual "Check for Updates" (Profile & Backup) ---------- */
   const checkUpdateBtn = document.getElementById('check-update-btn');
   const appVersionNote = document.getElementById('app-version-note');
+  if(appVersionNote && pageBuildVersion){
+    appVersionNote.textContent = `Running Trackr ${releaseLabel(pageBuildVersion)}. Checks for updates automatically, or check now.`;
+  }
   async function updateVersionDisplay(checked = false){
     if(!appVersionNote) return;
-    const worker = await getRunningSwVersion();
+    const worker = await getSwBuild();
     if(pageBuildVersion && worker && Number(worker.slice(1)) > Number(pageBuildVersion.slice(1))){
-      appVersionNote.textContent = `This tab is running ${pageBuildVersion}. Choose Update now to load ${worker}.`;
+      appVersionNote.textContent = `This tab is running ${releaseLabel(pageBuildVersion)}. Choose Update now to load ${releaseLabel(worker)}.`;
       showUpdateBanner(swRegistration, true, checked);
       return;
     }
-    const version = pageBuildVersion || worker;
-    if(checked) appVersionNote.textContent = version ? `You're on the latest version (build ${version}).` : "You're on the latest version.";
-    else if(version) appVersionNote.textContent = `Running build ${version} on this device. Checks for updates automatically, or check now.`;
+    const version = releaseLabel(pageBuildVersion || worker);
+    if(checked) appVersionNote.textContent = version ? `You're on the latest version (${version}).` : "You're on the latest version.";
+    else if(version) appVersionNote.textContent = `Running Trackr ${version}. Checks for updates automatically, or check now.`;
   }
   if(checkUpdateBtn){
     checkUpdateBtn.addEventListener('click', async () => {
@@ -8364,7 +8389,7 @@
     push('devicePixelRatio', window.devicePixelRatio);
     push('userAgent', navigator.userAgent);
     push('Page build', pageBuildVersion || '(unversioned page)');
-    push('SW_VERSION (running)', await getRunningSwVersion() || '(none - no active controller)');
+    push('SW_VERSION (running)', await getSwBuild() || '(none - no active controller)');
 
     section('VIEWPORT');
     push('window.innerWidth / innerHeight', `${window.innerWidth} / ${window.innerHeight}`);
