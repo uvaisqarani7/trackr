@@ -6,7 +6,7 @@ Short revealed passwords with simple ASCII characters follow the same quadratic 
 
 v1.03 identifies internal build `v103`. v1.04 uses internal build `v104`. Profile & Backup and update banners show the release label, while asset URLs, cache names and update comparisons use the internal build. Installed copies upgrade through the normal update flow with existing device and account data.
 
-Desktop and mobile Chromium checked intermediate revealed text positions against the same curve as the masked dots. The v1.03 install upgraded to v1.04 with the offline guest ledger, signed-in fixture session and saved theme intact. The 14 Node regressions and 38 browser money checks passed. [PR #96](https://github.com/uvaisqarani7/trackr/pull/96) awaits physical-device approval.
+Desktop and mobile Chromium checked intermediate revealed text positions against the same curve as the masked dots. The v1.03 install upgraded to v1.04 with the offline guest ledger, signed-in fixture session and saved theme intact. The 14 Node regressions and 38 browser money checks passed. The owner completed final physical-device review of v1.04 at commit `6b6ea2d` and approved [PR #96](https://github.com/uvaisqarani7/trackr/pull/96) for production. Approval covers the authentication redesign, password motion and native rendering fallback, signup and login success animations, duplicate-account handling, recovery, offline access and release naming.
 
 ## v1.03 final authentication motion
 
