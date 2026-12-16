@@ -5414,7 +5414,7 @@
         return;
       }
       diagLogPage('auth:signup-verify-succeeded', {});
-      await authUI.complete('Email confirmed');
+      await authUI.complete('Email confirmed', input.id, {holdCheck: true});
       await startAppForUser(data.session.user);
     }catch(e){
       diagLogPage('auth:signup-verify-threw', { name: e?.name });
@@ -5565,10 +5565,10 @@
       }
       if(signup && data?.user) diagLogPage('auth:signup-accepted', { hasSession: Boolean(user) });
       if(user){
-        await authUI.complete(signup ? 'Account created' : 'Logged in', passwordInput.id);
+        await authUI.complete(signup ? 'Account created' : 'Logged in', passwordInput.id, {holdCheck: signup});
         await startAppForUser(user);
       }else if(signup && data?.user){
-        await authUI.complete('Request received', passwordInput.id);
+        await authUI.complete('Request received', passwordInput.id, {holdCheck: true});
         showAuthCheckInboxView(email);
       }else{
         authUI.error('auth-error', authErrorMessage(null, context));

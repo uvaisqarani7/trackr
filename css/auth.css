@@ -162,7 +162,7 @@
   padding-inline: 14px;
   border-radius: 12px;
   background: var(--auth-field);
-  color: var(--auth-muted);
+  color: var(--auth-ink);
   font: var(--auth-input-type);
   pointer-events: none;
 }
@@ -179,7 +179,13 @@
 .auth-password-field:not([data-elastic]):focus-within { box-shadow: 0 0 19px #ff86712c; }
 .auth-password-field:focus-within .auth-password-outline { filter: drop-shadow(0 0 7px #ff867139); }
 
-.auth-password-field canvas {
+.auth-verification-field {
+  position: relative;
+  display: grid;
+  isolation: isolate;
+}
+
+:is(.auth-password-field, .auth-verification-field) canvas {
   position: absolute;
   inset: 0 0 auto;
   width: 100%;
@@ -218,7 +224,19 @@
   color: transparent;
   -webkit-text-fill-color: transparent;
 }
-.auth-password-field[data-motion="success"] .auth-input { visibility: hidden; }
+:is(.auth-password-field, .auth-verification-field)[data-motion="success"] .auth-input { visibility: hidden; }
+.auth-verification-field:not([data-motion="success"]) canvas,
+.auth-password-field:has(.auth-input[type="text"]) .auth-password-dots { visibility: hidden; }
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .auth-password-field .auth-input[type="text"]:not(:is(:autofill, :-webkit-autofill)) {
+    animation: auth-reveal-ink .16s ease-out;
+  }
+}
+@keyframes auth-reveal-ink {
+  from { -webkit-text-fill-color: color-mix(in srgb, var(--auth-ink) 55%, transparent); }
+  to { -webkit-text-fill-color: var(--auth-ink); }
+}
 
 .auth-eye {
   position: absolute;
@@ -353,7 +371,7 @@
   display: none;
   pointer-events: none;
 }
-.auth-password-field[data-motion="success"] .auth-password-check {
+:is(.auth-password-field, .auth-verification-field)[data-motion="success"] .auth-password-check {
   display: grid;
   animation: auth-check-pop .33s .32s cubic-bezier(.2,.8,.3,1) both;
 }
@@ -407,7 +425,7 @@
 @media (prefers-reduced-motion: reduce) {
   .auth-screen :is(button, .auth-password-field) { transition: none; }
   .auth-screen button[data-state="busy"]::before,
-  .auth-password-field[data-motion="success"] .auth-password-check,
+  :is(.auth-password-field, .auth-verification-field)[data-motion="success"] .auth-password-check,
   .auth-password-check polyline,
   .auth-password-check::after { animation: none; }
   .auth-password-check::after { opacity: 0; }
@@ -418,7 +436,7 @@
   .auth-screen, .auth-card { background: Canvas; color: CanvasText; }
   .auth-card, .auth-brand, .auth-action, .auth-guest { border-color: ButtonText; }
   .auth-input[data-autofill-preview] + .auth-email-preview { display: none; }
-  .auth-password-field canvas { display: none; }
+  :is(.auth-password-field, .auth-verification-field) canvas { display: none; }
   .auth-password-field[data-elastic] .auth-input,
   .auth-password-field[data-elastic] .auth-input:is(:autofill, :-webkit-autofill) {
     background: Field;

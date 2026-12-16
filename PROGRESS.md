@@ -1,5 +1,13 @@
 # Trackr progress
 
+## v103 final authentication motion
+
+In v102, successful OTP verification displayed a brief button result before starting the app. It skipped the field’s success effect. V103 plays the existing green wave, check and ripple on the verification field. Request acceptance, verified OTP and immediate-session signup hold the finished check before the next screen. The app’s existing session handling starts the dashboard after playback.
+
+The password reveal uses a short ink transition and preserves the native caret, selection and keyboard focus when the eye is tapped from the field. Revealed characters keep the native input’s straight baseline. The elastic outline and masked dots keep their existing motion. Trackr’s protected Saved email cue now uses the normal input ink. Managed Chromium disables live Google Password Manager testing, so autofill checks used protected and committed browser fixtures.
+
+Isolated GoTrue and desktop and touch Chromium checks examined intermediate animation frames, an extended ripple with a keyboard-height viewport, and dashboard startup after verified signup. The shell version and asset hashes were updated. The v102 to v103 upgrade retained offline guest data, a signed-in fixture session and the saved theme. All 14 Node regressions and 38 browser money checks passed. [PR #96](https://github.com/uvaisqarani7/trackr/pull/96) awaits physical-device approval.
+
 ## v102 signup warning and verification resumption
 
 Physical-device review approved the v101 password curve, existing-account handling, offline entry and password recovery. V102 simplifies the ambiguous signup warning to “You may already have an account. Log in or reset your password to continue.” Both duplicate warning states offer Log in and Reset password and carry the entered email forward. [PR #96](https://github.com/uvaisqarani7/trackr/pull/96)

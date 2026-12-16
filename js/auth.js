@@ -6,6 +6,8 @@
   const spring = progress => progress >= 1 ? 1 : 1 - Math.exp(-7 * progress) * Math.cos(12 * progress);
   const dropDuration = 780;
   const waveDuration = 515;
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const milliseconds = time => parseFloat(time) * (time.endsWith('ms') ? 1 : 1000);
   const isAutofilled = input => input.matches(':is(:autofill, :-webkit-autofill)');
 
   const strengthHint = {
@@ -22,7 +24,7 @@
     return 'fair';
   }
 
-  function makePasswordField(input, reducedMotion, icon) {
+  function makeAuthField(input, reducedMotion, icon) {
     const field = input.parentElement;
     const view = field.closest('.auth-view');
     const overlay = field.closest('.auth-screen');
@@ -56,7 +58,7 @@
     }
 
     function schedule() {
-      if (outline && dots && width && !frame) frame = requestAnimationFrame(draw);
+      if ((eye || phase) && outline && dots && width && !frame) frame = requestAnimationFrame(draw);
     }
 
     function resize() {
@@ -93,7 +95,7 @@
       const now = performance.now();
       // The native input owns the password. The canvas receives only its length and a rating.
       const length = input.value.length;
-      const autofilled = isAutofilled(input);
+      const autofilled = Boolean(eye && isAutofilled(input));
       const wasPreviewing = previewing;
       previewing = autofilled && !length;
       const rating = feedback ? passwordStrength(input.value) : 'empty';
@@ -255,7 +257,13 @@
     }
 
     function setVisibility(show) {
-      input.type = show ? 'text' : 'password';
+      const type = show ? 'text' : 'password';
+      if (input.type !== type) {
+        const {selectionStart, selectionEnd, selectionDirection, scrollLeft} = input;
+        input.type = type;
+        if (selectionStart !== null) input.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+        input.scrollLeft = scrollLeft;
+      }
       eye.innerHTML = icon(show ? 'eyeOff' : 'eye', 18);
       eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
       refresh();
@@ -267,7 +275,7 @@
       phase = undefined;
       delete field.dataset.motion;
       input.value = '';
-      setVisibility(false);
+      if (eye) setVisibility(false);
     }
 
     function drop() {
@@ -279,15 +287,23 @@
       schedule();
     }
 
-    function celebrate() {
+    async function celebrate(holdCheck) {
       refresh();
       phase = 'success';
       phaseStart = undefined;
       field.dataset.motion = phase;
       schedule();
-      // Wait for the check, its stroke, and its final ripple using their playback timeline.
       const animations = check.getAnimations?.({subtree: true}) || [];
-      return Promise.allSettled(animations.map(animation => animation.finished));
+      const playback = animations.map(animation => animation.finished);
+      // Some engines omit pseudo-element animations from getAnimations().
+      if (!animations.some(animation => animation.animationName === 'auth-check-ring')) {
+        const ring = getComputedStyle(check, '::after');
+        if (ring.animationName === 'auth-check-ring') {
+          playback.push(delay(milliseconds(ring.animationDelay) + milliseconds(ring.animationDuration)));
+        }
+      }
+      await Promise.allSettled(playback);
+      if (holdCheck && !reducedMotion.matches && document.visibilityState !== 'hidden') await delay(160);
     }
 
     for (const event of ['input', 'change', 'select', 'selectionchange', 'keyup', 'click', 'scroll']) {
@@ -297,7 +313,10 @@
       if (event.animationName === 'auth-autofill-detected') refresh();
     });
     for (const event of ['focusin', 'focusout', 'pointerenter', 'pointerleave']) field.addEventListener(event, refresh);
-    eye.addEventListener('click', () => setVisibility(input.type === 'password'));
+    eye?.addEventListener('pointerdown', event => {
+      if (document.activeElement === input) event.preventDefault();
+    });
+    eye?.addEventListener('click', () => setVisibility(input.type === 'password'));
     if (window.ResizeObserver) new ResizeObserver(resize).observe(field);
 
     return {
@@ -307,7 +326,7 @@
       element: field,
       drop,
       celebrate,
-      conceal() { if (input.type === 'text') setVisibility(false); },
+      conceal() { if (eye && input.type === 'text') setVisibility(false); },
       forgetValue() { input.value = ''; },
       setFeedback(enabled) {
         feedback = enabled;
@@ -324,8 +343,8 @@
     const card = overlay.querySelector('.auth-card');
     const viewport = window.visualViewport;
     const emails = overlay.querySelectorAll('.auth-email-field input');
-    const fields = new Map(Array.from(overlay.querySelectorAll('.auth-password-field input'),
-      input => [input.id, makePasswordField(input, reducedMotion, icon)]));
+    const fields = new Map(Array.from(overlay.querySelectorAll(':is(.auth-password-field, .auth-verification-field) input'),
+      input => [input.id, makeAuthField(input, reducedMotion, icon)]));
     let activeView;
     let operation;
     let cardMotion;
@@ -492,21 +511,21 @@
       return true;
     }
 
-    async function complete(message, passwordId) {
+    async function complete(message, fieldId, {holdCheck = false} = {}) {
       if (!operation) return;
       const {button, label} = operation;
-      const field = fields.get(passwordId);
-      if (field && document.activeElement === document.getElementById(passwordId)) title.focus({preventScroll: true});
+      const field = fields.get(fieldId);
+      if (field && document.activeElement === document.getElementById(fieldId)) title.focus({preventScroll: true});
       button.dataset.state = 'success';
       label.textContent = message;
       status.textContent = message;
       if (field) {
         operation.feedbackField = field.element;
         keepFocusVisible();
-        await field.celebrate();
+        if (!reduceNow()) await field.celebrate(holdCheck);
         field.forgetValue();
       } else if (!reduceNow()) {
-        await new Promise(resolve => setTimeout(resolve, 235));
+        await delay(235);
       }
     }
 
