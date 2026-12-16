@@ -4,8 +4,9 @@
   const clamp = value => Math.min(1, Math.max(0, value));
   const mix = (from, to, progress) => from + (to - from) * progress;
   const spring = progress => progress >= 1 ? 1 : 1 - Math.exp(-7 * progress) * Math.cos(12 * progress);
-  const successDuration = 740;
   const dropDuration = 780;
+  const waveDuration = 515;
+  const isAutofilled = input => input.matches(':is(:autofill, :-webkit-autofill)');
 
   const strengthHint = {
     empty: 'Use a long, unique password or passphrase.',
@@ -27,14 +28,17 @@
     const overlay = field.closest('.auth-screen');
     const eye = field.querySelector('button');
     const hint = field.nextElementSibling;
-    const canvas = field.querySelector('canvas');
-    const context = canvas.getContext('2d');
+    const check = field.querySelector('.auth-password-check');
+    const outline = field.querySelector('.auth-password-outline').getContext('2d');
+    const dots = field.querySelector('.auth-password-dots').getContext('2d');
     let feedback = false;
     let strength = 'empty';
     let count = 0;
     let width = 0;
     let height = 0;
     let stride = 0;
+    let textLeft = 0;
+    let textRight = 0;
     let colors;
     let frame = 0;
     let bendFrom = 0;
@@ -43,29 +47,35 @@
     let arrival = -280;
     let arrivalIndex = 0;
     let phase;
-    let phaseStart = 0;
+    let phaseStart;
     let masked = false;
+    let previewing = false;
 
     function bendAt(time) {
       return mix(bendFrom, bendTo, spring(clamp((time - bendStart) / 360)));
     }
 
     function schedule() {
-      if (context && width && !frame) frame = requestAnimationFrame(draw);
+      if (outline && dots && width && !frame) frame = requestAnimationFrame(draw);
     }
 
     function resize() {
-      if (!context) return;
-      width = field.clientWidth;
-      height = field.clientHeight;
+      if (!outline || !dots) return;
+      ({width, height} = field.getBoundingClientRect());
       if (!width) return;
       const scale = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.round(width * scale);
-      canvas.height = Math.round((height + 31) * scale);
-      context.setTransform(scale, 0, 0, scale, 0, 0);
       const style = getComputedStyle(field);
-      context.font = '16px ui-monospace, monospace';
-      stride = context.measureText('0').width + 1;
+      for (const context of [outline, dots]) {
+        const {canvas} = context;
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round((height + 31) * scale);
+        context.setTransform(canvas.width / width, 0, 0, canvas.height / (height + 31), 0, 0);
+      }
+      const nativeStyle = getComputedStyle(input);
+      textLeft = parseFloat(nativeStyle.paddingLeft) + parseFloat(nativeStyle.borderLeftWidth);
+      textRight = width - parseFloat(nativeStyle.paddingRight) - parseFloat(nativeStyle.borderRightWidth);
+      dots.font = `${nativeStyle.fontWeight} ${nativeStyle.fontSize} ui-monospace, monospace`;
+      stride = dots.measureText('•').width + 1;
       colors = {
         fill: style.getPropertyValue('--auth-field'),
         edge: style.getPropertyValue('--auth-field-edge'),
@@ -83,6 +93,9 @@
       const now = performance.now();
       // The native input owns the password. The canvas receives only its length and a rating.
       const length = input.value.length;
+      const autofilled = isAutofilled(input);
+      const wasPreviewing = previewing;
+      previewing = autofilled && !length;
       const rating = feedback ? passwordStrength(input.value) : 'empty';
       if (feedback && (rating !== strength || !hint.textContent)) {
         hint.dataset.strength = rating;
@@ -96,18 +109,16 @@
         bendTo = target;
         bendStart = now;
       }
-      if (length > count) {
+      if (autofilled || wasPreviewing) {
+        arrival = -280;
+      } else if (length > count) {
         arrival = now;
         arrivalIndex = count;
       }
-      count = length;
-
-      // Keep the native mask for autofill, text selection and caret navigation.
-      // The browser can then scroll or highlight the actual field normally.
-      const caretAtEnd = document.activeElement !== input ||
-        (input.selectionStart === length && input.selectionEnd === length);
-      masked = Boolean(context && length && input.type === 'password' && caretAtEnd &&
-        !input.matches(':is(:autofill, :-webkit-autofill)') && width);
+      // Chromium can show a saved credential before exposing its value to the page.
+      // Use a fixed decorative preview until the native input receives the value.
+      count = previewing ? 8 : length;
+      masked = Boolean(outline && dots && count && input.type === 'password' && width);
       field.toggleAttribute('data-mask', masked);
       if (reducedMotion.matches) {
         if (phase === 'drop') {
@@ -123,6 +134,7 @@
       frame = 0;
       if (!width || view.hidden || overlay.hidden) return;
       const still = reducedMotion.matches;
+      phaseStart ??= time;
       const elapsed = Math.max(0, time - phaseStart);
       const success = phase === 'success';
       const falling = phase === 'drop' && elapsed < dropDuration && !still;
@@ -140,44 +152,31 @@
       const focused = input.matches(':focus-visible');
       const engaged = field.matches(':focus-within, :hover');
       const showRail = engaged || feedback && strength !== 'empty' || success;
-      const corner = showRail ? 2 : 12;
+      drawOutline(bottom, tilt, bend, focused, showRail, rail);
 
-      context.clearRect(0, 0, width, height + 31);
-      context.beginPath();
-      context.moveTo(1, bottom - corner);
-      context.lineTo(1, 13);
-      context.quadraticCurveTo(1, 1, 13, 1);
-      context.lineTo(width - 13, 1);
-      context.quadraticCurveTo(width - 1, 1, width - 1, 13);
-      context.lineTo(width - 1, bottom + tilt - corner);
-      context.quadraticCurveTo(width - 1, bottom + tilt, width - 1 - corner, bottom + tilt);
-      context.quadraticCurveTo(width / 2, bottom + tilt / 2 + 2 * bend, 1 + corner, bottom);
-      context.quadraticCurveTo(1, bottom, 1, bottom - corner);
-      context.fillStyle = colors.fill;
-      context.fill();
-      context.strokeStyle = focused ? colors.focus : engaged ? rail : colors.edge;
-      context.lineWidth = focused ? 2 : 1;
-      context.stroke();
-
-      if (showRail) {
-        context.beginPath();
-        context.moveTo(1 + corner, bottom);
-        context.quadraticCurveTo(width / 2, bottom + tilt / 2 + 2 * bend, width - 1 - corner, bottom + tilt);
-        context.strokeStyle = rail;
-        context.lineWidth = 1.7;
-        context.stroke();
+      dots.clearRect(0, 0, width, height + 31);
+      if (masked && previewing) {
+        dots.fillStyle = colors.fill;
+        dots.fillRect(textLeft - 2, 5, textRight - textLeft + 4, height - 11);
       }
-
-      const size = Math.min(count, 48, Math.floor((width - 66) / stride));
-      const first = count - size;
-      if ((masked || falling || success) && (!success || (!still && elapsed < 515))) {
+      const scroll = previewing ? 0 : input.scrollLeft;
+      const first = Math.max(0, Math.floor(scroll / stride));
+      const size = Math.min(count - first, 48, Math.ceil((textRight - textLeft) / stride) + 1);
+      if ((masked || falling || success) && (!success || (!still && elapsed < waveDuration))) {
+        const clipToText = !falling && !success;
+        if (clipToText) {
+          dots.save();
+          dots.beginPath();
+          dots.rect(textLeft, 0, textRight - textLeft, height);
+          dots.clip();
+        }
         for (let index = 0; index < size; index++) {
-          const x = 15 + (index + .5) * stride;
+          const x = textLeft + (first + index + .5) * stride - scroll;
           const progress = x / width;
           const y = height / 2 + 4 * progress * (1 - progress) * bend;
           if (success) {
             const wave = Math.exp(-Math.pow((index / Math.max(1, size - 1) - (elapsed / 280 - .12)) / .24, 2));
-            const gather = clamp((elapsed - 210) / 305);
+            const gather = clamp((elapsed - 210) / (waveDuration - 210));
             drawDot(mix(x, width / 2, gather * gather), mix(y - 8 * wave, height / 2, gather),
               mix(3.2 + wave * .8, 1.6, gather), 1 - gather, gather > .37 ? colors.strong : colors.ink);
           } else if (falling) {
@@ -195,18 +194,58 @@
               clamp(entry * 4), colors.ink);
           }
         }
+        if (clipToText) dots.restore();
       }
       if (!still && (time - bendStart < 360 || time - arrival < 280 ||
-          falling || success && elapsed < successDuration)) schedule();
+          falling || success && elapsed < waveDuration)) schedule();
+    }
+
+    function drawOutline(bottom, tilt, bend, focused, showRail, rail) {
+      const left = 1;
+      const right = width - 1;
+      const radius = 12;
+      const middle = width / 2;
+      const lowRight = bottom + tilt;
+      const lowMiddle = bottom + tilt / 2 + bend;
+      const handle = (middle - left - radius) / 3;
+
+      outline.clearRect(0, 0, width, height + 31);
+      outline.beginPath();
+      outline.moveTo(left, bottom - radius);
+      outline.lineTo(left, 1 + radius);
+      outline.quadraticCurveTo(left, 1, left + radius, 1);
+      outline.lineTo(right - radius, 1);
+      outline.quadraticCurveTo(right, 1, right, 1 + radius);
+      outline.lineTo(right, lowRight - radius);
+      outline.quadraticCurveTo(right, lowRight, right - radius, lowRight);
+      // The curve meets each rounded corner horizontally and shares a tangent at the center.
+      outline.bezierCurveTo(right - radius - handle, lowRight, middle + handle, lowMiddle + tilt / 6, middle, lowMiddle);
+      outline.bezierCurveTo(middle - handle, lowMiddle - tilt / 6, left + radius + handle, bottom, left + radius, bottom);
+      outline.quadraticCurveTo(left, bottom, left, bottom - radius);
+      outline.closePath();
+      outline.fillStyle = colors.fill;
+      outline.fill();
+
+      const edge = focused ? colors.focus : colors.edge;
+      outline.strokeStyle = edge;
+      if (showRail) {
+        const stroke = outline.createLinearGradient(0, 0, 0, bottom);
+        stroke.addColorStop(0, edge);
+        stroke.addColorStop(.65, edge);
+        stroke.addColorStop(1, rail);
+        outline.strokeStyle = stroke;
+      }
+      outline.lineWidth = focused || showRail ? 1.7 : 1;
+      outline.stroke();
     }
 
     function drawDot(x, y, radius, opacity, color) {
-      context.beginPath();
-      context.arc(x, y, radius, 0, Math.PI * 2);
-      context.fillStyle = color;
-      context.globalAlpha = opacity;
-      context.fill();
-      context.globalAlpha = 1;
+      dots.beginPath();
+      dots.arc(x, y, radius, 0, Math.PI * 2);
+      dots.fillStyle = color;
+      dots.globalAlpha = opacity;
+      dots.fill();
+      dots.globalAlpha = 1;
     }
 
     function setVisibility(show) {
@@ -225,13 +264,24 @@
       setVisibility(false);
     }
 
-    function play(next) {
+    function drop() {
       refresh();
-      if (next === 'drop' && (strength !== 'weak' || !count || reducedMotion.matches || input.type !== 'password')) return;
-      phase = next;
+      if (strength !== 'weak' || !count || reducedMotion.matches || input.type !== 'password') return;
+      phase = 'drop';
       phaseStart = performance.now();
-      field.dataset.motion = next;
+      field.dataset.motion = phase;
       schedule();
+    }
+
+    function celebrate() {
+      refresh();
+      phase = 'success';
+      phaseStart = undefined;
+      field.dataset.motion = phase;
+      schedule();
+      // Wait for the check, its stroke, and its final ripple using their playback timeline.
+      const animations = check.getAnimations?.({subtree: true}) || [];
+      return Promise.allSettled(animations.map(animation => animation.finished));
     }
 
     for (const event of ['input', 'change', 'select', 'selectionchange', 'keyup', 'click', 'scroll']) {
@@ -248,7 +298,9 @@
       clear,
       resize,
       refresh,
-      play,
+      element: field,
+      drop,
+      celebrate,
       conceal() { if (input.type === 'text') setVisibility(false); },
       forgetValue() { input.value = ''; },
       setFeedback(enabled) {
@@ -265,6 +317,7 @@
     const status = document.getElementById('auth-status');
     const card = overlay.querySelector('.auth-card');
     const viewport = window.visualViewport;
+    const emails = overlay.querySelectorAll('.auth-email-field input');
     const fields = new Map(Array.from(overlay.querySelectorAll('.auth-password-field input'),
       input => [input.id, makePasswordField(input, reducedMotion, icon)]));
     let activeView;
@@ -276,8 +329,19 @@
     const background = [];
     const reduceNow = () => reducedMotion.matches || document.visibilityState === 'hidden';
 
+    function syncEmailPreview(input) {
+      input.toggleAttribute('data-autofill-preview', isAutofilled(input) && !input.value);
+    }
+
+    function syncSavedFields() {
+      if (overlay.hidden) return;
+      for (const input of emails) syncEmailPreview(input);
+      for (const field of fields.values()) field.refresh();
+    }
+
     function keepFocusVisible() {
-      const focused = document.activeElement;
+      const feedback = operation?.feedbackField;
+      const focused = feedback && activeView.contains(feedback) ? feedback : document.activeElement;
       if (focused === title || !overlay.contains(focused)) return;
       const bounds = overlay.getBoundingClientRect();
       const target = focused.getBoundingClientRect();
@@ -358,6 +422,7 @@
       overlay.scrollTop = 0;
       title.focus({preventScroll: true});
       for (const field of fields.values()) field.resize();
+      syncSavedFields();
       animateView(fromHeight, activeView);
     }
 
@@ -417,7 +482,7 @@
       status.textContent = message;
       const field = fields.get(passwordId);
       field?.conceal();
-      field?.play('drop');
+      field?.drop();
       return true;
     }
 
@@ -429,9 +494,14 @@
       button.dataset.state = 'success';
       label.textContent = message;
       status.textContent = message;
-      field?.play('success');
-      if (!reduceNow()) await new Promise(resolve => setTimeout(resolve, field ? successDuration : 235));
-      field?.forgetValue();
+      if (field) {
+        operation.feedbackField = field.element;
+        keepFocusVisible();
+        await field.celebrate();
+        field.forgetValue();
+      } else if (!reduceNow()) {
+        await new Promise(resolve => setTimeout(resolve, 235));
+      }
     }
 
     function end() {
@@ -454,6 +524,16 @@
     }, true);
     overlay.addEventListener('focusin', keepFocusVisible);
     overlay.addEventListener('input', event => event.target.removeAttribute('aria-invalid'));
+    for (const input of emails) {
+      for (const event of ['input', 'change', 'focus', 'blur']) {
+        input.addEventListener(event, () => syncEmailPreview(input));
+      }
+      input.addEventListener('animationstart', event => {
+        if (event.animationName === 'auth-autofill-detected') syncEmailPreview(input);
+      });
+    }
+    window.addEventListener('pageshow', syncSavedFields);
+    window.addEventListener('focus', syncSavedFields);
     overlay.addEventListener('keydown', event => {
       if (event.key !== 'Tab') return;
       const targets = [...activeView.querySelectorAll('button:not(:disabled), input:not([type="hidden"])')]

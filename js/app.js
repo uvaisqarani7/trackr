@@ -5284,7 +5284,7 @@
         return;
       }
       forgotCodeResendCooldownUntil = Date.now() + 30000;
-      await authUI.complete('Code sent');
+      await authUI.complete('Request received');
       clearInterval(forgotCodeResendTimer);
       forgotCodeResendTimer = setInterval(()=>{
         updateForgotCodeResendButtonState();
@@ -5310,7 +5310,7 @@
     authMode = mode || 'login';
     const signup = authMode === 'signup';
     showAuthView('auth-form-view', signup ? 'Create your account' : 'Welcome back', () => {
-      authUI.clearError('auth-error');
+      clearAuthSubmitFeedback();
       const input = document.getElementById('auth-password');
       input.autocomplete = signup ? 'new-password' : 'current-password';
       input.placeholder = signup ? 'Choose a password' : 'Enter your password';
@@ -5329,13 +5329,23 @@
     if(authUI.hide()) unlockBodyScroll();
   }
 
+  function clearAuthSubmitFeedback(){
+    authUI.clearError('auth-error');
+    document.getElementById('auth-existing-actions').hidden = true;
+  }
+
+  function isDuplicateSignupError(error){
+    return error?.code === 'user_already_exists' || error?.code === 'email_exists' ||
+      /already (?:been )?registered/i.test(error?.message || '');
+  }
+
   function authErrorMessage(error, context, submittedPassword){
     const rawMsg = typeof error?.message === 'string' ? error.message.trim() : '';
     const msg = rawMsg.toLowerCase();
-    if(context === 'signup' && msg.includes('already registered')) return 'This email is already registered. Log in instead.';
+    if(context === 'signup' && isDuplicateSignupError(error)) return 'An account already uses this email.';
     if(context === 'signup' && (msg.includes('rate limit') || msg.includes('too many'))) return 'Too many attempts. Wait a minute and try again.';
-    if(context === 'login' && msg.includes('email not confirmed')) return 'Confirm your email before logging in.';
-    if(context === 'login' && msg.includes('invalid login credentials')) return 'Incorrect email or password.';
+    if(context === 'login' && (error?.code === 'email_not_confirmed' || msg.includes('email not confirmed'))) return 'Confirm your email before logging in.';
+    if(context === 'login' && (error?.code === 'invalid_credentials' || msg.includes('invalid login credentials'))) return 'Incorrect email or password.';
     if(submittedPassword && msg.includes(submittedPassword.toLowerCase())) return 'Could not use that password. Try again.';
     if(rawMsg && !/^[{\[]/.test(rawMsg) && msg !== '[object object]') return rawMsg;
     return context === 'signup' ? 'Something went wrong creating your account. Please try again.' : 'Something went wrong. Please try again.';
@@ -5362,7 +5372,7 @@
         return;
       }
       resendCooldownUntil = Date.now() + 30000;
-      await authUI.complete('Code sent');
+      await authUI.complete('Request received');
       clearInterval(resendCooldownTimer);
       resendCooldownTimer = setInterval(()=>{
         updateResendButtonState();
@@ -5488,7 +5498,7 @@
     const password = input.value;
     if(password.length < input.minLength){
       authUI.password(input.id).conceal();
-      authUI.password(input.id).play('drop');
+      authUI.password(input.id).drop();
       authUI.error('auth-reset-password-error', 'Password must be at least 6 characters.', input);
       return;
     }
@@ -5517,13 +5527,13 @@
     const passwordInput = document.getElementById('auth-password');
     const email = emailInput.value.trim();
     const password = passwordInput.value;
+    clearAuthSubmitFeedback();
     if(!email || !password){
       authUI.error('auth-error', 'Enter an email and password.', !email ? emailInput : passwordInput);
       return;
     }
     const signup = authMode === 'signup';
     const context = signup ? 'signup' : 'login';
-    authUI.clearError('auth-error');
     if(!authUI.begin('auth-submit-btn', signup ? 'Creating account…' : 'Logging in…', passwordInput.id)) return;
     handlingAuthSession = true;
     try{
@@ -5531,16 +5541,20 @@
       const {data, error} = signup ? await auth.signUp({ email, password }) : await auth.signInWithPassword({ email, password });
       if(error){
         if(signup) diagLogPage('auth:signup-failed', { code: error.code, status: error.status });
-        authUI.error('auth-error', authErrorMessage(error, context, password), passwordInput);
+        const duplicate = signup && isDuplicateSignupError(error);
+        authUI.error('auth-error', authErrorMessage(error, context, password), duplicate ? emailInput : passwordInput);
+        document.getElementById('auth-existing-actions').hidden = !duplicate;
         return;
       }
       const user = data?.session?.user;
-      if(signup) diagLogPage('auth:signup-succeeded', { autoConfirmed: Boolean(user) });
+      if(signup) diagLogPage('auth:signup-accepted', { hasSession: Boolean(user) });
       if(user){
         await authUI.complete(signup ? 'Account created' : 'Logged in', passwordInput.id);
         await startAppForUser(user);
       }else if(signup && data?.user){
-        await authUI.complete('Check your email', passwordInput.id);
+        // GoTrue can return an obfuscated user for a repeated signup. A response without
+        // a session only supports a conditional verification step.
+        await authUI.complete('Request received', passwordInput.id);
         showAuthCheckInboxView(email);
       }else{
         authUI.error('auth-error', authErrorMessage(null, context));
@@ -7675,7 +7689,12 @@
     preloadSfx();
     injectIcons(); // auth screen needs its icon before a session check even resolves
     document.getElementById('auth-form').addEventListener('submit', handleAuthSubmit);
+    document.getElementById('auth-email').addEventListener('input', () => {
+      if(!document.getElementById('auth-existing-actions').hidden) clearAuthSubmitFeedback();
+    });
     document.getElementById('auth-toggle-mode-btn').addEventListener('click', ()=> showAuthOverlay(authMode==='login' ? 'signup' : 'login'));
+    document.getElementById('auth-existing-login-btn').addEventListener('click', ()=> showAuthOverlay('login'));
+    document.getElementById('auth-existing-reset-btn').addEventListener('click', showAuthForgotView);
     document.getElementById('auth-skip-btn').addEventListener('click', async ()=>{
       if(!authUI.begin('auth-skip-btn', 'Opening Trackr…')) return;
       try{
@@ -7688,6 +7707,7 @@
     document.getElementById('auth-resend-btn').addEventListener('click', handleResendConfirmation);
     document.getElementById('auth-signupcode-form').addEventListener('submit', handleSignupCodeSubmit);
     document.getElementById('auth-checkinbox-back-btn').addEventListener('click', ()=> showAuthOverlay('login'));
+    document.getElementById('auth-checkinbox-reset-btn').addEventListener('click', showAuthForgotView);
     document.getElementById('auth-confirmed-login-btn').addEventListener('click', ()=> showAuthOverlay('login'));
     document.getElementById('auth-forgot-password-btn').addEventListener('click', showAuthForgotView);
     document.getElementById('auth-forgot-back-btn').addEventListener('click', ()=> showAuthOverlay('login'));

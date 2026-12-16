@@ -10,6 +10,7 @@
   --auth-weak: #ffaaa9;
   --auth-fair: #f7cfaa;
   --auth-strong: #78e2b0;
+  --auth-input-type: 400 16px/22px Outfit, system-ui, sans-serif;
   --auth-gradient: linear-gradient(175deg, #ffab99 0%, #fa8c7d 52%, #f46b5e 100%);
   position: fixed;
   z-index: 4000;
@@ -136,8 +137,8 @@
   background: var(--auth-field);
   color: var(--auth-ink);
   caret-color: var(--auth-focus);
-  font: inherit;
-  font-size: 16px;
+  font: var(--auth-input-type);
+  letter-spacing: normal;
   scroll-margin-block: 12px;
 }
 
@@ -148,9 +149,24 @@
 .auth-input:-webkit-autofill {
   animation: auth-autofill-detected 1ms;
   -webkit-box-shadow: 0 0 0 1000px var(--auth-field) inset;
-  -webkit-text-fill-color: var(--auth-ink);
+  -webkit-text-fill-color: var(--auth-value-ink, var(--auth-ink));
 }
 .auth-input:autofill { animation: auth-autofill-detected 1ms; }
+
+.auth-email-field { position: relative; }
+.auth-email-preview {
+  position: absolute;
+  inset: 1px;
+  display: none;
+  align-items: center;
+  padding-inline: 14px;
+  border-radius: 12px;
+  background: var(--auth-field);
+  color: var(--auth-muted);
+  font: var(--auth-input-type);
+  pointer-events: none;
+}
+.auth-input[data-autofill-preview] + .auth-email-preview { display: flex; }
 
 .auth-password-field {
   position: relative;
@@ -160,16 +176,18 @@
   transition: box-shadow .24s ease;
 }
 
-.auth-password-field:focus-within { box-shadow: 0 0 19px #ff86712c; }
+.auth-password-field:not([data-elastic]):focus-within { box-shadow: 0 0 19px #ff86712c; }
+.auth-password-field:focus-within .auth-password-outline { filter: drop-shadow(0 0 7px #ff867139); }
 
 .auth-password-field canvas {
   position: absolute;
-  z-index: -1;
   inset: 0 0 auto;
   width: 100%;
   height: calc(100% + 31px);
   pointer-events: none;
 }
+.auth-password-outline { z-index: -1; }
+.auth-password-dots { z-index: 1; }
 
 .auth-password-field .auth-input { padding-inline: 14px 51px; }
 .auth-password-field .auth-input[type="password"] {
@@ -183,12 +201,28 @@
   border-color: transparent;
 }
 
+/* The browser can paint an opaque autofill background. Keep it inside the canvas contour. */
+.auth-password-field[data-elastic] .auth-input:is(:autofill, :-webkit-autofill) {
+  box-shadow: 0 0 0 1000px var(--auth-field) inset;
+  clip-path: inset(2px 3px 6px round 10px);
+}
+
 .auth-password-field[data-elastic] .auth-input:focus-visible { outline: none; }
-.auth-password-field[data-mask] .auth-input[type="password"] { color: transparent; }
+.auth-password-field[data-mask] .auth-input[type="password"] {
+  --auth-value-ink: transparent;
+  color: transparent;
+  -webkit-text-fill-color: var(--auth-value-ink);
+}
+.auth-password-field[data-mask] .auth-input[type="password"]::selection {
+  background: #ffab9950;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
 .auth-password-field[data-motion="success"] .auth-input { visibility: hidden; }
 
 .auth-eye {
   position: absolute;
+  z-index: 2;
   display: grid;
   place-items: center;
   inset: 4px 4px 4px auto;
@@ -285,6 +319,7 @@
   cursor: pointer;
 }
 .auth-back { justify-self: center; }
+.auth-account-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; }
 .auth-guest {
   text-align: center;
   border-top: 1px solid var(--auth-soft-edge);
@@ -310,6 +345,7 @@
 .auth-result-check { margin-inline-end: 6px; vertical-align: middle; }
 .auth-password-check {
   position: absolute;
+  z-index: 2;
   inline-size: 26px;
   block-size: 26px;
   inset: 50% auto auto 50%;
@@ -381,9 +417,21 @@
 @media (forced-colors: active) {
   .auth-screen, .auth-card { background: Canvas; color: CanvasText; }
   .auth-card, .auth-brand, .auth-action, .auth-guest { border-color: ButtonText; }
+  .auth-input[data-autofill-preview] + .auth-email-preview { display: none; }
   .auth-password-field canvas { display: none; }
-  .auth-password-field[data-elastic] .auth-input { background: Field; border-color: FieldText; }
-  .auth-password-field[data-mask] .auth-input[type="password"] { color: FieldText; }
+  .auth-password-field[data-elastic] .auth-input,
+  .auth-password-field[data-elastic] .auth-input:is(:autofill, :-webkit-autofill) {
+    background: Field;
+    border-color: FieldText;
+    box-shadow: none;
+    clip-path: none;
+  }
+  .auth-password-field[data-mask] .auth-input[type="password"] { --auth-value-ink: FieldText; color: FieldText; }
+  .auth-password-field[data-mask] .auth-input[type="password"]::selection {
+    background: Highlight;
+    color: HighlightText;
+    -webkit-text-fill-color: HighlightText;
+  }
   .auth-screen :is(button, input):focus-visible,
   .auth-password-field[data-elastic] .auth-input:focus-visible { outline: 2px solid Highlight; }
 }

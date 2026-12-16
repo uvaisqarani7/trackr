@@ -1,10 +1,20 @@
 # Trackr progress
 
+## v100 authentication device refinements
+
+Physical-device review approved the v99 design and identified four refinements. V100 pins input font metrics and uses styled cues while Chromium holds protected autofill values. The password mask keeps its dot size and spacing through autofill, focus, typing and paste. A single rounded outline follows the password field through each stage of its motion.
+
+Signup and password reset wait for the checkmark and its ripple to finish. An accepted signup request without a session leads to conditional email verification. Explicit duplicate responses offer log in and password reset, and the same options are available from the verification screen. [PR #96](https://github.com/uvaisqarani7/trackr/pull/96)
+
+Chromium checked protected and committed autofill fixtures and native editing at 320, 390 and 1440 px, intermediate outline frames on touch and desktop, and the full signup ripple with a reduced viewport. Twenty rejected submissions cleared their effects. An isolated GoTrue v2.199.0 instance with a local mailbox covered new signup, explicit and ambiguous duplicate responses, invalid credentials, signup and recovery OTPs, and password reset. Repeat signup preserved both verified and unverified fixture credentials and account balances.
+
+All 14 Node regression tests and 38 browser money-math checks passed. A service-worker-controlled v99 build upgraded to v100 and reopened offline with a sample guest entry, a separate signed-in fixture session, and the saved appearance intact. Device approval for v100 is pending.
+
 ## v99 animated authentication preview
 
 The `design/animated-auth` branch starts at the approved v98 production release, `c28113a`. It adds a dark Trackr card for login, account creation, email verification, password recovery and reset. Password motion uses masked dots, a springing field edge, a weak-password bounce and a success wave that gathers into a checkmark. Strength guidance is advisory in account creation and reset. The application and service worker use v99.
 
-Chromium fixtures covered login and retry with a short existing password, signup with and without confirmation, OTP resend, invalid and valid email links, password reset, sign-out and isolated account balances. Layout checks covered 320, 390 and 430 px touch viewports, short landscape and desktop, keyboard-height resizing, keyboard focus, reduced motion and forced colors. Forty repeated mode-switch pairs left zero active animation effects. All 14 Node tests passed, including the 38 money-math checks that also passed in Chromium. A service-worker-controlled v98 browser upgraded to v99 through Profile & Backup and reopened offline with its guest fixture entry, saved theme, and separate signed-in fixture session intact. Physical-device review is pending.
+Chromium fixtures covered login and retry with a short existing password, signup with and without confirmation, OTP resend, invalid and valid email links, password reset, sign-out and isolated account balances. Layout checks covered 320, 390 and 430 px touch viewports, short landscape and desktop, keyboard-height resizing, keyboard focus, reduced motion and forced colors. Forty repeated mode-switch pairs left zero active animation effects. All 14 Node tests passed, including the 38 money-math checks that also passed in Chromium. A service-worker-controlled v98 browser upgraded to v99 through Profile & Backup and reopened offline with its guest fixture entry, saved theme, and separate signed-in fixture session intact. The owner approved the overall design and requested the refinements above.
 
 ## v98 release
 
