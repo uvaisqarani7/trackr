@@ -1,5 +1,13 @@
 # Trackr progress
 
+## v101 password arc and signup routing
+
+Continues the v100 device review on [PR #96](https://github.com/uvaisqarani7/trackr/pull/96). The field fill and border now share a single quadratic lower edge. Its depth scales with password length and field width until strong input straightens it. The upper corners stay fixed. Desktop and touch Chromium checks compared additions, deletions and straightening against seven frames of the supplied recording, including the quarter-span depth and the dot positions.
+
+Trackr loads Supabase JS from the v2 CDN channel. Both the v100 cached 2.120.0 bundle and the current 2.120.1 bundle preserved the signup response shape in isolated GoTrue v2.199.0 tests with Trackr’s public confirmation settings. New and pending email accounts returned an email identity. A repeat signup for a verified fixture returned an empty array and no session or email. GoTrue can also redact an invited user’s identities. These responses keep signup open with a conditional message, Log in, Reset password and optional manual code entry. Explicit duplicate errors keep their existing-account message and two recovery actions. Neither path plays the success animation. A real session or pending email signup follows the approved flow.
+
+Checks covered explicit and redacted duplicates, original credentials and ledger isolation, new and pending signup, OTP verification, password recovery, the 14 Node regressions, and the 38 browser money-math checks. The v100 to v101 service worker upgrade retained guest data, an isolated signed-in session and the saved theme on offline reopening. Physical-device approval is pending.
+
 ## v100 authentication device refinements
 
 Physical-device review approved the v99 design and identified four refinements. V100 pins input font metrics and uses styled cues while Chromium holds protected autofill values. The password mask keeps its dot size and spacing through autofill, focus, typing and paste. A single rounded outline follows the password field through each stage of its motion.

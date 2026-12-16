@@ -235,7 +235,7 @@
 }
 .auth-eye > span, .auth-link > span { display: inline-flex; }
 .auth-password-field[data-motion="success"] .auth-eye { opacity: .35; }
-.auth-strength { margin: 3px 0 0; min-height: 19px; color: var(--auth-muted); font-size: 13px; line-height: 1.45; }
+.auth-strength { margin: 9px 0 0; min-height: 19px; color: var(--auth-muted); font-size: 13px; line-height: 1.45; }
 .auth-strength[data-strength="weak"] { color: var(--auth-weak); }
 .auth-strength[data-strength="fair"] { color: var(--auth-fair); }
 .auth-strength[data-strength="strong"] { color: var(--auth-strong); }

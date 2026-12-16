@@ -103,7 +103,9 @@
       }
       strength = rating;
 
-      const target = strength === 'weak' ? 10 : strength === 'fair' ? 4 : 0;
+      // Scale the load to the span so a phone and a wide field have the same silhouette.
+      const loaded = strength === 'weak' || strength === 'fair';
+      const target = loaded ? width * Math.min(.045, .007 + length * .003) : 0;
       if (target !== bendTo) {
         bendFrom = bendAt(now);
         bendTo = target;
@@ -152,7 +154,9 @@
       const focused = input.matches(':focus-visible');
       const engaged = field.matches(':focus-within, :hover');
       const showRail = engaged || feedback && strength !== 'empty' || success;
-      drawOutline(bottom, tilt, bend, focused, showRail, rail);
+      // The lower corners tighten as the edge takes weight, keeping its ends anchored.
+      const radius = mix(12, 1, clamp((Math.abs(bend) + tilt) / 5));
+      drawOutline(bottom, tilt, bend, radius, focused, showRail, rail);
 
       dots.clearRect(0, 0, width, height + 31);
       if (masked && previewing) {
@@ -172,8 +176,8 @@
         }
         for (let index = 0; index < size; index++) {
           const x = textLeft + (first + index + .5) * stride - scroll;
-          const progress = x / width;
-          const y = height / 2 + 4 * progress * (1 - progress) * bend;
+          const progress = clamp((x - 1 - radius) / (width - 2 - 2 * radius));
+          const y = height / 2 + .72 * 4 * progress * (1 - progress) * bend;
           if (success) {
             const wave = Math.exp(-Math.pow((index / Math.max(1, size - 1) - (elapsed / 280 - .12)) / .24, 2));
             const gather = clamp((elapsed - 210) / (waveDuration - 210));
@@ -200,28 +204,30 @@
           falling || success && elapsed < waveDuration)) schedule();
     }
 
-    function drawOutline(bottom, tilt, bend, focused, showRail, rail) {
+    function drawOutline(bottom, tilt, bend, radius, focused, showRail, rail) {
       const left = 1;
       const right = width - 1;
-      const radius = 12;
-      const middle = width / 2;
+      const topRadius = 12;
+      const arcLeft = left + radius;
+      const arcRight = right - radius;
+      const span = arcRight - arcLeft;
       const lowRight = bottom + tilt;
-      const lowMiddle = bottom + tilt / 2 + bend;
-      const handle = (middle - left - radius) / 3;
+      const controlY = bottom + tilt / 2 + 2 * bend;
+      // Extend the arc's endpoint tangents to the walls for seamless corner joins.
+      const leftJoin = bottom - radius * (tilt + 4 * bend) / span;
+      const rightJoin = lowRight + radius * (tilt - 4 * bend) / span;
 
       outline.clearRect(0, 0, width, height + 31);
       outline.beginPath();
-      outline.moveTo(left, bottom - radius);
-      outline.lineTo(left, 1 + radius);
-      outline.quadraticCurveTo(left, 1, left + radius, 1);
-      outline.lineTo(right - radius, 1);
-      outline.quadraticCurveTo(right, 1, right, 1 + radius);
-      outline.lineTo(right, lowRight - radius);
-      outline.quadraticCurveTo(right, lowRight, right - radius, lowRight);
-      // The curve meets each rounded corner horizontally and shares a tangent at the center.
-      outline.bezierCurveTo(right - radius - handle, lowRight, middle + handle, lowMiddle + tilt / 6, middle, lowMiddle);
-      outline.bezierCurveTo(middle - handle, lowMiddle - tilt / 6, left + radius + handle, bottom, left + radius, bottom);
-      outline.quadraticCurveTo(left, bottom, left, bottom - radius);
+      outline.moveTo(left, leftJoin - radius);
+      outline.lineTo(left, 1 + topRadius);
+      outline.quadraticCurveTo(left, 1, left + topRadius, 1);
+      outline.lineTo(right - topRadius, 1);
+      outline.quadraticCurveTo(right, 1, right, 1 + topRadius);
+      outline.lineTo(right, rightJoin - radius);
+      outline.quadraticCurveTo(right, rightJoin, arcRight, lowRight);
+      outline.quadraticCurveTo(width / 2, controlY, arcLeft, bottom);
+      outline.quadraticCurveTo(left, leftJoin, left, leftJoin - radius);
       outline.closePath();
       outline.fillStyle = colors.fill;
       outline.fill();

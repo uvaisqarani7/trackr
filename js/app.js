@@ -5332,6 +5332,7 @@
   function clearAuthSubmitFeedback(){
     authUI.clearError('auth-error');
     document.getElementById('auth-existing-actions').hidden = true;
+    document.getElementById('auth-enter-code-btn').hidden = true;
   }
 
   function isDuplicateSignupError(error){
@@ -5547,13 +5548,22 @@
         return;
       }
       const user = data?.session?.user;
-      if(signup) diagLogPage('auth:signup-accepted', { hasSession: Boolean(user) });
+      if(signup && !data?.session && data?.user){
+        const identities = data.user.identities;
+        // A confirmed duplicate or an invited user can have a redacted response.
+        // Only advance automatically when this signup reports an email identity.
+        if(!Array.isArray(identities) || !identities.some(identity => identity?.provider === 'email')){
+          authUI.error('auth-error', 'You may already have an account. Log in, reset your password, or enter a code if you received one.');
+          document.getElementById('auth-existing-actions').hidden = false;
+          document.getElementById('auth-enter-code-btn').hidden = false;
+          return;
+        }
+      }
+      if(signup && data?.user) diagLogPage('auth:signup-accepted', { hasSession: Boolean(user) });
       if(user){
         await authUI.complete(signup ? 'Account created' : 'Logged in', passwordInput.id);
         await startAppForUser(user);
       }else if(signup && data?.user){
-        // GoTrue can return an obfuscated user for a repeated signup. A response without
-        // a session only supports a conditional verification step.
         await authUI.complete('Request received', passwordInput.id);
         showAuthCheckInboxView(email);
       }else{
@@ -7693,6 +7703,9 @@
       if(!document.getElementById('auth-existing-actions').hidden) clearAuthSubmitFeedback();
     });
     document.getElementById('auth-toggle-mode-btn').addEventListener('click', ()=> showAuthOverlay(authMode==='login' ? 'signup' : 'login'));
+    document.getElementById('auth-enter-code-btn').addEventListener('click', () => {
+      showAuthCheckInboxView(document.getElementById('auth-email').value.trim());
+    });
     document.getElementById('auth-existing-login-btn').addEventListener('click', ()=> showAuthOverlay('login'));
     document.getElementById('auth-existing-reset-btn').addEventListener('click', showAuthForgotView);
     document.getElementById('auth-skip-btn').addEventListener('click', async ()=>{
