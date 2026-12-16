@@ -1,5 +1,13 @@
 # Trackr progress
 
+## v102 signup warning and verification resumption
+
+Physical-device review approved the v101 password curve, existing-account handling, offline entry and password recovery. V102 simplifies the ambiguous signup warning to “You may already have an account. Log in or reset your password to continue.” Both duplicate warning states offer Log in and Reset password and carry the entered email forward. [PR #96](https://github.com/uvaisqarani7/trackr/pull/96)
+
+After a correct password for an unconfirmed account, GoTrue reports that email confirmation is required. Trackr opens the existing code screen and retains the resend cooldown if the user returns with the same email. Invitees can follow the original email invitation or use the existing password recovery flow to verify ownership and set a password.
+
+Isolated GoTrue and Chromium fixtures covered explicit and ambiguous duplicates, unconfirmed login, code resend and verification, and recovery for an invited account. All 14 Node regressions and 38 browser money checks passed. A worker-controlled v101 install upgraded to v102 and retained guest data, the isolated signed-in session and the saved theme offline. The preview awaits final approval.
+
 ## v101 password arc and signup routing
 
 Continues the v100 device review on [PR #96](https://github.com/uvaisqarani7/trackr/pull/96). The field fill and border now share a single quadratic lower edge. Its depth scales with password length and field width until strong input straightens it. The upper corners stay fixed. Desktop and touch Chromium checks compared additions, deletions and straightening against seven frames of the supplied recording, including the quarter-span depth and the dot positions.

@@ -5239,9 +5239,11 @@
     document.getElementById('auth-checkinbox-email').textContent = email;
     document.getElementById('auth-signupcode-input').value = '';
     authUI.clearError('auth-signupcode-error');
+    if(pendingConfirmEmail?.toLowerCase() !== email.toLowerCase()){
+      clearInterval(resendCooldownTimer);
+      resendCooldownUntil = 0;
+    }
     pendingConfirmEmail = email;
-    clearInterval(resendCooldownTimer);
-    resendCooldownUntil = 0;
     updateResendButtonState();
     showAuthView('auth-checkinbox-view', 'Verify your email');
   }
@@ -5332,7 +5334,6 @@
   function clearAuthSubmitFeedback(){
     authUI.clearError('auth-error');
     document.getElementById('auth-existing-actions').hidden = true;
-    document.getElementById('auth-enter-code-btn').hidden = true;
   }
 
   function isDuplicateSignupError(error){
@@ -5345,7 +5346,6 @@
     const msg = rawMsg.toLowerCase();
     if(context === 'signup' && isDuplicateSignupError(error)) return 'An account already uses this email.';
     if(context === 'signup' && (msg.includes('rate limit') || msg.includes('too many'))) return 'Too many attempts. Wait a minute and try again.';
-    if(context === 'login' && (error?.code === 'email_not_confirmed' || msg.includes('email not confirmed'))) return 'Confirm your email before logging in.';
     if(context === 'login' && (error?.code === 'invalid_credentials' || msg.includes('invalid login credentials'))) return 'Incorrect email or password.';
     if(submittedPassword && msg.includes(submittedPassword.toLowerCase())) return 'Could not use that password. Try again.';
     if(rawMsg && !/^[{\[]/.test(rawMsg) && msg !== '[object object]') return rawMsg;
@@ -5541,6 +5541,11 @@
       const auth = window.trackrSync.client.auth;
       const {data, error} = signup ? await auth.signUp({ email, password }) : await auth.signInWithPassword({ email, password });
       if(error){
+        if(!signup && (error.code === 'email_not_confirmed' ||
+            error.message?.trim().toLowerCase() === 'email not confirmed')){
+          showAuthCheckInboxView(email);
+          return;
+        }
         if(signup) diagLogPage('auth:signup-failed', { code: error.code, status: error.status });
         const duplicate = signup && isDuplicateSignupError(error);
         authUI.error('auth-error', authErrorMessage(error, context, password), duplicate ? emailInput : passwordInput);
@@ -5553,9 +5558,8 @@
         // A confirmed duplicate or an invited user can have a redacted response.
         // Only advance automatically when this signup reports an email identity.
         if(!Array.isArray(identities) || !identities.some(identity => identity?.provider === 'email')){
-          authUI.error('auth-error', 'You may already have an account. Log in, reset your password, or enter a code if you received one.');
+          authUI.error('auth-error', 'You may already have an account. Log in or reset your password to continue.');
           document.getElementById('auth-existing-actions').hidden = false;
-          document.getElementById('auth-enter-code-btn').hidden = false;
           return;
         }
       }
@@ -7703,9 +7707,6 @@
       if(!document.getElementById('auth-existing-actions').hidden) clearAuthSubmitFeedback();
     });
     document.getElementById('auth-toggle-mode-btn').addEventListener('click', ()=> showAuthOverlay(authMode==='login' ? 'signup' : 'login'));
-    document.getElementById('auth-enter-code-btn').addEventListener('click', () => {
-      showAuthCheckInboxView(document.getElementById('auth-email').value.trim());
-    });
     document.getElementById('auth-existing-login-btn').addEventListener('click', ()=> showAuthOverlay('login'));
     document.getElementById('auth-existing-reset-btn').addEventListener('click', showAuthForgotView);
     document.getElementById('auth-skip-btn').addEventListener('click', async ()=>{
