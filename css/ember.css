@@ -481,31 +481,42 @@ body .search-overlay-header { flex-shrink: 0; }
 #loading-overlay .trackr-monogram { font-size: 51px; }
 #loading-overlay .loading-text { color: #ded7d7; font-weight: 470; }
 
-/* Signature Dot plays only on a new document. Logout uses the regular loading cover. */
+/* The authentication and workspace entrances share the cover. */
 #loading-overlay .opening-letters { color: inherit; }
-#loading-overlay .opening-wait { display: none; }
+#loading-overlay :is(.opening-wait, .opening-backdrop) { display: none; }
 #loading-overlay[data-intro] {
-  --opening-formation: 800ms;
-  background-image: radial-gradient(ellipse min(450px, 78vw) min(360px, 48vh) at center, #452b29, #2a2021 52%, transparent);
+  --opening-mark-size: clamp(128px, calc(92px + 8.8vw), 218px);
+  --opening-formation: 880ms;
+  background: none;
   transition: none;
   overflow: hidden;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-#loading-overlay[data-intro]::before {
+#loading-overlay[data-intro] .opening-backdrop {
+  display: block;
+  background-image: radial-gradient(ellipse min(560px, 80vw) min(430px, 48vh) at center, #482a28, #2b2022 49%, transparent);
+}
+.opening-backdrop[data-wipe] {
+  --opening-aperture: radial-gradient(circle at var(--opening-origin), transparent var(--opening-radius), #000 calc(var(--opening-radius) + 1px));
+  -webkit-mask-image: var(--opening-aperture);
+  mask-image: var(--opening-aperture);
+}
+#loading-overlay[data-intro] .opening-backdrop::before {
   content: "";
   position: absolute;
   inset: 50% auto auto 50%;
   translate: -50% -50%;
-  width: min(400px, 92vw);
-  height: min(330px, 50vh);
-  background: radial-gradient(ellipse, #f46b5e4d, transparent 70%);
-  opacity: .55;
-  pointer-events: none;
+  width: min(630px, 96vw);
+  height: min(530px, 67vh);
+  background: radial-gradient(ellipse, #fc776550, #dc514a1a 40%, transparent 70%);
+  opacity: .62;
 }
 #loading-overlay[data-intro] .trackr-monogram {
   position: relative;
-  font-size: clamp(86px, 24vw, 120px);
+  font-size: var(--opening-mark-size);
 }
+#loading-overlay[data-intro="auth"] { --opening-mark-size: clamp(83px, 14vw, 120px); }
+#loading-overlay:is([data-intro="boot"], [data-intro="pin"]) .trackr-monogram { visibility: hidden; }
 #loading-overlay[data-intro] .loading-text {
   position: absolute;
   inline-size: 1px;
@@ -515,10 +526,10 @@ body .search-overlay-header { flex-shrink: 0; }
   white-space: nowrap;
 }
 #loading-overlay[data-intro] :is(.opening-dot, .opening-letters) { display: inline-block; }
-#loading-overlay[data-intro]:not([data-ready]) .opening-wait {
+#loading-overlay:is([data-intro="boot"], [data-intro="signature"]):not([data-ready]) .opening-wait {
   display: block;
   position: absolute;
-  inset: calc(50% + 72px) auto auto 50%;
+  inset: calc(50% + var(--opening-mark-size) * .57 + 14px) auto auto 50%;
   translate: -50% 0;
   width: 24px;
   height: 2px;
@@ -530,39 +541,46 @@ body .search-overlay-header { flex-shrink: 0; }
 #loading-overlay[data-intro] ~ #pinlock-overlay { transition: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  #loading-overlay[data-intro]::before {
+  #loading-overlay[data-intro="auth"] .trackr-monogram {
+    animation: auth-opening-mark 310ms cubic-bezier(.18,.82,.24,1) both;
+  }
+  #loading-overlay[data-intro="signature"] .opening-backdrop::before {
     animation: signature-glow var(--opening-formation) ease-in-out both;
   }
-  #loading-overlay[data-intro] .opening-letters {
-    animation: signature-letters var(--opening-formation) cubic-bezier(.22,.72,.26,1) both;
+  #loading-overlay[data-intro="signature"] .opening-letters {
+    animation: signature-letters var(--opening-formation) cubic-bezier(.22,.73,.25,1) both;
   }
-  #loading-overlay[data-intro] .opening-dot {
+  #loading-overlay[data-intro="signature"] .opening-dot {
     transform-origin: 50% 83%;
     animation: signature-dot var(--opening-formation) cubic-bezier(.22,.72,.26,1) both;
   }
-  #loading-overlay[data-intro] .opening-wait {
-    animation: signature-wait .85s var(--opening-formation) ease-in-out infinite alternate both;
-  }
+  #loading-overlay[data-intro="boot"] .opening-wait { animation: signature-wait .8s .55s ease-in-out infinite alternate both; }
+  #loading-overlay[data-intro="signature"] .opening-wait { animation: signature-wait .8s var(--opening-formation) ease-in-out infinite alternate both; }
   html[data-opening] #view-home.active .overview-grid > .card { animation-play-state: paused; }
 }
 
+@keyframes auth-opening-mark {
+  from { opacity: 0; transform: translateY(12px) scale(.84); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes signature-letters {
-  0% { opacity: 0; transform: translate(-.42em, -.31em) rotate(-13deg) scale(.62); }
-  14% { opacity: 1; transform: translate(-.37em, -.24em) rotate(-12deg) scale(.74); animation-timing-function: cubic-bezier(.44,0,.23,1); }
-  61% { opacity: 1; transform: translate(.022em, .014em) rotate(1.4deg) scale(1.025); }
+  0% { opacity: 0; transform: translate(-.62em, -.34em) rotate(-17deg) scale(.68); }
+  14% { opacity: 1; transform: translate(-.52em, -.23em) rotate(-14deg) scale(.78); animation-timing-function: cubic-bezier(.44,0,.23,1); }
+  46% { opacity: 1; transform: translate(-.11em, -.055em) rotate(-5deg) scale(.97); animation-timing-function: ease-out; }
+  61% { opacity: 1; transform: translate(.028em, .012em) rotate(1.8deg) scale(1.04); }
   70%, 100% { opacity: 1; transform: none; }
 }
 @keyframes signature-dot {
-  0% { opacity: 0; transform: translate(.34em, .43em) scale(1.55); }
-  14% { opacity: 1; transform: translate(.45em, .33em) scale(2.05); animation-timing-function: cubic-bezier(.42,0,.42,1); }
-  39% { opacity: 1; transform: translate(.3em, -.13em) scale(1.74); animation-timing-function: cubic-bezier(.45,.06,.36,1); }
-  61% { opacity: 1; transform: translateY(.025em) scale(1.15,.89); }
+  0% { opacity: 0; transform: translate(.46em, .51em) scale(1.45); }
+  14% { opacity: 1; transform: translate(.56em, .43em) scale(2.25); animation-timing-function: cubic-bezier(.36,.03,.41,1); }
+  40% { opacity: 1; transform: translate(.33em, -.24em) scale(1.83); animation-timing-function: cubic-bezier(.37,.02,.36,1); }
+  61% { opacity: 1; transform: translate(-.025em, .022em) scale(1.22,.88); }
   70%, 100% { opacity: 1; transform: none; }
 }
 @keyframes signature-glow {
-  0% { opacity: .14; transform: scale(.76); }
-  61% { opacity: .82; transform: scale(1.1); }
-  70%, 100% { opacity: .55; transform: none; }
+  0% { opacity: .2; transform: scale(.68); }
+  60% { opacity: 1; transform: scale(1.12); }
+  78%, 100% { opacity: .62; transform: none; }
 }
 @keyframes signature-wait {
   0% { opacity: 0; transform: scaleX(.7); }

@@ -2,9 +2,11 @@
 
 ## v1.05 Signature Dot opening preview
 
-Draft PR #97 starts from production v1.04 at `b4ca0a7`. The revised opening follows the supplied video’s separated logo parts, completed mark and circular reveal. Trackr’s coral dot and Outfit letters assemble by 560 ms and hold through 800 ms over a warm charcoal glow. After the destination is ready, the mark moves toward the upper left for 220 ms and a 490 ms circular wipe reveals the prepared screen. Slow launches hold the mark with the loading cue. The PIN gate is opaque through the handoff and the destination’s chrome color returns as the circle opens.
+Draft PR #97 separates the launch paths from revision `3ef6324`. The shared corner wipe reached the centered auth card late in the previous playback. The auth entrance now uses a centered 310 ms monogram followed by a 410 ms card handoff. Signature uses a larger monogram with an 880 ms formation and hold, a 280 ms move to the rail logo or mobile header, and a 540 ms circle that grows through the cover to reveal the prepared workspace.
 
-The revision stays on v1.05 and build `v105` with refreshed asset digests. Chromium verified the intermediate formation and wipe frames at desktop and mobile sizes, including 320, 390 and 430 px launches. Checks covered signed-out and guest entry, session and PIN restore with one initialization, delayed startup, reduced motion, missing or interrupted animation support, and background resume. A standalone window reopened offline with cached Outfit. The v104-to-v105 update retained guest data, a signed-in fixture session and the saved theme. All 14 Node regressions and 38 browser money checks passed. The operating system controls the native splash. Physical-device review is pending.
+Signature runs after the existing sign-in success check, on a restored session, and when entering or reopening the guest workspace. A protected launch shows the opaque PIN gate first and plays Signature once after unlock. Slow startup holds the finished mark and shows a loading cue. Reduced motion hands off when ready.
+
+The revision stays on v1.05 and build `v105` with refreshed asset digests. Chromium checks covered desktop and 320, 390 and 430 px launches, Light and Dark Home, PIN, session restoration, failed and successful login, delayed startup, animation fallbacks and background resume. A standalone app window closed and reopened with the session and cached assets while the network was blocked. The v104-to-v105 upgrade retained guest data, a fixture session and the saved theme. All 14 Node regressions and 38 browser money checks passed. Physical-device review is pending.
 
 ## v1.04 revealed password motion and release labels
 

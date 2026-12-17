@@ -8,9 +8,10 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#171719">
 <style>
-  html[data-opening], #loading-overlay[data-intro] { background-color: #171719; }
+  html[data-opening], #loading-overlay[data-intro] .opening-backdrop { background-color: #171719; }
   html[data-opening] body > :not(#loading-overlay) { visibility: hidden; }
   #loading-overlay[data-intro] { position: fixed; inset: 0; z-index: 5100; }
+  #loading-overlay[data-intro] .opening-backdrop { position: absolute; inset: 0; }
 </style>
 <script>
   window.trackrAppearance = (() => {
@@ -38,11 +39,11 @@
       authVisible = visible;
       syncThemeColor(appliedTheme);
     }
-    function finishOpening() {
-      opening = false;
+    function setOpening(visible) {
+      opening = visible;
       syncThemeColor(appliedTheme);
     }
-    return {normalizeTheme, syncThemeColor, setAuthTheme, finishOpening};
+    return {normalizeTheme, syncThemeColor, setAuthTheme, setOpening};
   })();
 </script>
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -76,7 +77,8 @@
 </head>
 <body>
 
-<div id="loading-overlay" data-intro role="status">
+<div id="loading-overlay" data-intro="boot" role="status">
+  <div class="opening-backdrop" aria-hidden="true"></div>
   <span class="trackr-monogram" aria-hidden="true"><span class="opening-letters">tr</span><span class="opening-dot">.</span></span>
   <div class="loading-text">Loading Trackr…</div>
   <span class="opening-wait" aria-hidden="true"></span>

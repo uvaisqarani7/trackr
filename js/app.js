@@ -1542,84 +1542,196 @@
     el.classList.remove('open');
     setTimeout(()=>{ if(!el.classList.contains('open')) el.style.display = 'none'; }, OVERLAY_ANIM_MS);
   }
-  function waitForOpeningMotion(animation, limit){
-    if(!animation?.finished || document.hidden || reducedMotion.matches) return;
+  const openingCover = document.getElementById('loading-overlay');
+  const openingBackdrop = openingCover.querySelector('.opening-backdrop');
+  const openingMark = openingCover.querySelector('.trackr-monogram');
+  let activeOpening;
+  let signatureAfterPin = false;
+
+  function canAnimateOpening(run){
+    return !run.controller.signal.aborted && !run.interrupted && !document.hidden && !reducedMotion.matches;
+  }
+  function waitForOpeningMotion(run, motion, limit){
+    if(!motion?.finished || !canAnimateOpening(run)) return;
+    const {signal} = run.controller;
     return new Promise(resolve => {
-      const timer = setTimeout(finish, limit);
+      // A busy browser may start painting the motion after it was scheduled.
+      let timer = setTimeout(finish, limit + 500);
       function finish(){
         clearTimeout(timer);
+        timer = undefined;
         document.removeEventListener('visibilitychange', interrupt);
         reducedMotion.removeEventListener('change', interrupt);
+        signal.removeEventListener('abort', finish);
         resolve();
       }
-      function interrupt(){ if(document.hidden || reducedMotion.matches) finish(); }
+      function interrupt(){
+        if(!document.hidden && !reducedMotion.matches) return;
+        run.interrupted = true;
+        finish();
+      }
       document.addEventListener('visibilitychange', interrupt);
       reducedMotion.addEventListener('change', interrupt);
-      animation.finished.then(finish, finish);
+      signal.addEventListener('abort', finish, {once:true});
+      motion.ready?.then(() => {
+        if(timer === undefined) return;
+        clearTimeout(timer);
+        timer = setTimeout(finish, limit);
+      }, finish);
+      motion.finished.then(finish, finish);
     });
   }
-
-  let openingMotion;
-  async function revealStartupDestination(present, {whileSignedOut = false} = {}){
-    const el = document.getElementById('loading-overlay');
-    if(!el || el.style.display === 'none'){
-      present();
-      return;
-    }
-    if(!openingMotion){
-      el.setAttribute('data-ready', '');
-      const dot = el.querySelector('.opening-dot');
-      let settle;
-      try{ settle = dot.getAnimations?.().find(animation => animation.animationName === 'signature-dot'); }catch(e){}
-      openingMotion = Promise.resolve(waitForOpeningMotion(settle, 880));
-    }
-    await openingMotion;
-    if(whileSignedOut && appStarted) return;
-    if(el.hasAttribute('data-leaving')){
-      present();
-      return;
-    }
-    el.setAttribute('data-leaving', '');
-    document.documentElement.removeAttribute('data-opening');
-    present();
-    let travel, wipe;
+  function animateOpening(run, element, frames, duration, easing){
+    if(!canAnimateOpening(run) || !element?.animate) return;
     try{
-      if(!el.animate || reducedMotion.matches || document.hidden) return;
-      const width = el.clientWidth, height = el.clientHeight;
-      const x = Math.min(width * .14, 144), y = height * .22;
-      // Subtract a circle from the cover so the prepared screen appears through it.
-      function aperture(radius){
-        const diameter = radius * 2;
-        return `path(evenodd, "M 0 0 H ${width} V ${height} H 0 Z M ${x - radius} ${y} a ${radius} ${radius} 0 1 0 ${diameter} 0 a ${radius} ${radius} 0 1 0 ${-diameter} 0 Z")`;
-      }
-      const closed = aperture(0);
-      if(!CSS.supports('clip-path', closed)) return;
-      const logo = el.querySelector('.trackr-monogram');
-      const {offsetLeft, offsetTop, offsetWidth, offsetHeight} = logo;
-      const dx = x - offsetLeft - offsetWidth / 2, dy = y - offsetTop - offsetHeight / 2;
-      const travelDuration = 220, wipeDuration = 490;
-      travel = logo.animate(
-        [{transform:'none'}, {transform:`translate(${dx}px, ${dy}px) scale(.38)`}],
-        {duration:travelDuration, easing:'cubic-bezier(.32,.02,.24,1)', fill:'forwards'}
-      );
-      await waitForOpeningMotion(travel, travelDuration + 80);
-      if(reducedMotion.matches || document.hidden) return;
-
-      const radius = Math.hypot(width - x, height - y) + 2;
-      window.trackrAppearance.finishOpening();
-      wipe = el.animate(
-        [{clipPath:closed}, {clipPath:aperture(radius)}],
-        {duration:wipeDuration, easing:'cubic-bezier(.36,.04,.39,1)', fill:'forwards'}
-      );
-      await waitForOpeningMotion(wipe, wipeDuration + 80);
+      const animation = element.animate(frames, {duration, easing, fill:'both'});
+      run.animations.push(animation);
+      return animation;
     }catch(e){
-      // The destination is already prepared. Motion failures should release the cover.
+      // The cover still has a static presentation when motion is unavailable.
+    }
+  }
+  function finishOpening(run){
+    if(run !== activeOpening) return;
+    run.controller.abort();
+    openingCover.style.display = 'none';
+    for(const animation of run.animations) animation.cancel();
+    delete openingCover.dataset.intro;
+    delete openingCover.dataset.ready;
+    delete openingBackdrop.dataset.wipe;
+    openingBackdrop.removeAttribute('style');
+    window.trackrAppearance.setOpening(false);
+    activeOpening = undefined;
+  }
+  function beginOpening(kind){
+    const warm = openingCover.style.display === 'none';
+    if(activeOpening) finishOpening(activeOpening);
+    const run = {kind, controller:new AbortController(), animations:[]};
+    activeOpening = run;
+    openingCover.dataset.intro = kind;
+    openingCover.style.removeProperty('opacity');
+    openingCover.style.display = 'flex';
+    window.trackrAppearance.setOpening(true);
+
+    if(warm){
+      const duration = 140;
+      const fade = animateOpening(run, openingCover, [{opacity:0}, {opacity:1}], duration, 'ease-out');
+      run.covered = waitForOpeningMotion(run, fade, duration + 230);
+    }
+    const signature = kind === 'signature';
+    const part = signature ? openingMark.querySelector('.opening-dot') : openingMark;
+    const name = signature ? 'signature-dot' : 'auth-opening-mark';
+    let formation;
+    try{ formation = part.getAnimations?.().find(animation => animation.animationName === name); }catch(e){}
+    run.formed = waitForOpeningMotion(run, formation, signature ? 1110 : 540);
+    return run;
+  }
+
+  async function revealAuthOpening(present, whileSignedOut = false){
+    if(whileSignedOut && appStarted) return;
+    const run = beginOpening('auth');
+    try{
+      document.documentElement.removeAttribute('data-opening');
+      present();
+      await run.formed;
+      if(run !== activeOpening || (whileSignedOut && appStarted)) return;
+      window.trackrAppearance.setOpening(false);
+      const duration = 410;
+      animateOpening(run, openingMark, [
+        {opacity:1, transform:'none'}, {opacity:0, transform:'translateY(-12px) scale(.84)'}
+      ], 310, 'ease-in-out');
+      animateOpening(run, document.querySelector('#auth-overlay .auth-card'), [
+        {opacity:.15, transform:'translateY(18px) scale(.965)'}, {opacity:1, transform:'none'}
+      ], duration, 'cubic-bezier(.2,.74,.28,1)');
+      const fade = animateOpening(run, openingCover, [{opacity:1}, {opacity:0}], duration, 'ease-in-out');
+      await waitForOpeningMotion(run, fade, duration + 230);
     }finally{
-      el.style.display = 'none';
-      travel?.cancel();
-      wipe?.cancel();
-      for(const name of ['data-intro', 'data-ready', 'data-leaving']) el.removeAttribute(name);
-      window.trackrAppearance.finishOpening();
+      finishOpening(run);
+    }
+  }
+  async function revealStartupPin(){
+    const run = beginOpening('pin');
+    signatureAfterPin = true;
+    try{
+      await run.covered;
+      if(run !== activeOpening) return;
+      hideAuthOverlay();
+      lockApp();
+      document.getElementById('pinlock-overlay').classList.add('open');
+      lockBodyScroll();
+      document.documentElement.removeAttribute('data-opening');
+      window.trackrAppearance.setOpening(false);
+      const duration = 230;
+      const fade = animateOpening(run, openingCover, [{opacity:1}, {opacity:0}], duration, 'ease-out');
+      await waitForOpeningMotion(run, fade, duration + 230);
+    }finally{
+      finishOpening(run);
+    }
+  }
+
+  async function wipeOpeningBackdrop(run, x, y){
+    const reach = Math.hypot(Math.max(x, openingCover.clientWidth-x), Math.max(y, openingCover.clientHeight-y)) + 2;
+    openingBackdrop.style.setProperty('--opening-origin', `${x}px ${y}px`);
+    openingBackdrop.style.setProperty('--opening-radius', '0px');
+    openingBackdrop.dataset.wipe = '';
+    const duration = 540;
+    let frame, previous, elapsed = 0, didStart;
+    const ready = new Promise(resolve => { didStart = resolve; });
+    const finished = new Promise(resolve => {
+      function draw(time){
+        if(previous === undefined) didStart();
+        else elapsed += Math.min(time - previous, 90);
+        previous = time;
+        const progress = Math.min(1, elapsed / duration);
+        const radius = reach * progress * progress * (3 - 2 * progress);
+        openingBackdrop.style.setProperty('--opening-radius', radius.toFixed(2) + 'px');
+        if(progress < 1) frame = requestAnimationFrame(draw);
+        else resolve();
+      }
+      frame = requestAnimationFrame(draw);
+    });
+    try{
+      await waitForOpeningMotion(run, {ready, finished}, duration + 230);
+    }finally{
+      cancelAnimationFrame(frame);
+    }
+  }
+  async function revealSignatureOpening(run, present){
+    try{
+      await run.covered;
+      if(run !== activeOpening) return;
+      document.documentElement.removeAttribute('data-opening');
+      openingCover.dataset.ready = '';
+      present();
+      await run.formed;
+      if(!canAnimateOpening(run) || isAppLocked) return;
+      const gradient = 'radial-gradient(black, transparent)';
+      if(!CSS.supports('mask-image', gradient) && !CSS.supports('-webkit-mask-image', gradient)) return;
+      const railMark = document.querySelector('.rail-brand .trackr-monogram');
+      const rail = railMark.getBoundingClientRect();
+      const header = document.querySelector('.topbar-left').getBoundingClientRect();
+      const x = rail.width ? rail.left + rail.width / 2 : header.left + 29;
+      const y = rail.width ? rail.top + rail.height / 2 : header.top + header.height / 2;
+      const mark = openingMark.getBoundingClientRect();
+      const dx = x - mark.left - mark.width / 2, dy = y - mark.top - mark.height / 2;
+      const targetSize = rail.width ? parseFloat(getComputedStyle(railMark).fontSize) : 32;
+      const scale = targetSize / parseFloat(getComputedStyle(openingMark).fontSize);
+      const duration = 280;
+      const travel = animateOpening(run, openingMark, [
+        {transform:'none'},
+        {transform:`translate(${dx * .32}px, ${dy * .48}px) rotate(-5deg) scale(.66)`, offset:.44},
+        {transform:`translate(${dx}px, ${dy}px) scale(${scale})`}
+      ], duration, 'cubic-bezier(.32,.04,.26,1)');
+      if(!travel) return;
+      await waitForOpeningMotion(run, travel, duration + 230);
+      if(!canAnimateOpening(run) || isAppLocked) return;
+      window.trackrAppearance.setOpening(false);
+      animateOpening(run, openingMark, [{opacity:1}, {opacity:0}], 180, 'ease-in');
+      await wipeOpeningBackdrop(run, x, y);
+    }catch(e){
+      // Rendered Home stays available if the browser cannot draw the opening.
+    }finally{
+      finishOpening(run);
     }
   }
   // Re-plays the shared viewFadeIn animation on an element whose CONTENT just changed in place
@@ -5909,6 +6021,17 @@
     unlockBodyScroll();
     if(pinLockoutInterval){ clearInterval(pinLockoutInterval); pinLockoutInterval = null; }
   }
+  function dismissVerifiedPin(){
+    if(!signatureAfterPin){
+      hidePinOverlay();
+      return;
+    }
+    if(activeOpening?.kind === 'signature') return;
+    const run = beginOpening('signature');
+    revealSignatureOpening(run, () => {
+      if(!isAppLocked) hidePinOverlay();
+    }).finally(() => { signatureAfterPin = false; });
+  }
   function showPinError(msg){
     const err = document.getElementById('pinlock-error');
     err.textContent = msg; err.style.display = 'block';
@@ -6005,7 +6128,7 @@
       if(hashPin(val) === settings.appLockPin){
         await resetPinAttempts();
         isAppLocked = false;
-        hidePinOverlay();
+        dismissVerifiedPin();
         resetAppLockTimer();
       } else {
         await registerFailedPinAttempt();
@@ -6036,7 +6159,7 @@
         // contexts, where it's already false.
         isAppLocked = false;
         resetAppLockTimer();
-        hidePinOverlay();
+        dismissVerifiedPin();
         showAppToast(pinFlowContext==='recovery-reset' ? 'PIN reset — you\'re back in' : 'PIN saved', 'info');
       } else {
         pendingNewPin = null;
@@ -7685,7 +7808,12 @@
   let startAppForUserPromise = null;
   function startAppForUser(user){
     if(startAppForUserPromise) return startAppForUserPromise;
-    startAppForUserPromise = startAppForUserImpl(user).finally(()=>{ startAppForUserPromise = null; });
+    startAppForUserPromise = startAppForUserImpl(user).catch(error => {
+      if(activeOpening?.kind === 'signature' && !document.getElementById('auth-overlay').hidden){
+        finishOpening(activeOpening);
+      }
+      throw error;
+    }).finally(()=>{ startAppForUserPromise = null; });
     return startAppForUserPromise;
   }
   async function startAppForUserImpl(user){
@@ -7696,22 +7824,16 @@
       // from before login) for the entire network round-trip, then visibly flashes to the real
       // numbers once the pull finally completes and refreshAll() runs. Doing the data refresh
       // first means the screen underneath is already correct by the time it's ever shown.
+      const opening = isAppLocked ? null : beginOpening('signature');
       await attachUserAndSync(user, true);
       logHomeReveal('reauth');
-      hideAuthOverlay();
+      if(isAppLocked) await revealStartupPin();
+      else await revealSignatureOpening(opening || beginOpening('signature'), hideAuthOverlay);
       return;
     }
     appStarted = true;
-    // NOT hidden here (as this previously did) - on a completely fresh install (no prior guest
-    // session), the auth overlay IS the login form the user just submitted, and hiding it this
-    // early reveals the Home screen underneath before loadData()/attachUserAndSync()/refreshAll()
-    // below have populated it with anything real. The loading overlay isn't covering for it either
-    // at this point - it already faded out before this same auth screen first appeared. Moved to
-    // after refreshAll() so the first thing ever shown here is already correct, same principle as
-    // the appStarted branch above. (When a session already exists at page load, this whole
-    // function still runs through this branch, but the loading overlay - not this one - is what's
-    // actually covering the screen throughout, so this move doesn't change anything for that path.)
     try{ await loadData(); }catch(e){ console.error(e); }
+    const opening = settings.appLockEnabled && settings.appLockPin ? null : beginOpening('signature');
     await attachUserAndSync(user, false);
     // dedupeAccountsById() (inside loadData(), before currentUser existed) may have already
     // repaired a local id collision - push the corrected accounts/transactions up now that a user
@@ -7747,7 +7869,6 @@
     desktopMql.addEventListener('change', applyDesktopLayout);
     refreshAll();
     logHomeReveal('first-start');
-    hideAuthOverlay();
     renderCategoriesView();
     renderTabUI('home');
     history.replaceState({ tab:'home', sub:null }, '', '');
@@ -7767,9 +7888,11 @@
       if(!state.calculatorOpen){ closeCalculator(); }
       if(state.tab) renderTabUI(state.tab, state.sub);
     });
-    await revealStartupDestination(() => {
-      if(settings.appLockEnabled && settings.appLockPin){ lockApp(); } else { resetAppLockTimer(); }
-    });
+    if(settings.appLockEnabled && settings.appLockPin) await revealStartupPin();
+    else {
+      await revealSignatureOpening(opening || beginOpening('signature'), hideAuthOverlay);
+      resetAppLockTimer();
+    }
     resetHideBalancesTimer();
     setInterval(maybeFireDueNotifications, 5*60*1000);
     window.addEventListener('online', ()=>{ if(currentUser) attachUserAndSync(currentUser,true); });
@@ -7865,7 +7988,7 @@
       }catch(e){}
       if(history.replaceState) history.replaceState(null, '', location.pathname);
       if(callbackUser && authLink.type === 'signup') await signOutFromAuthLink();
-      await revealStartupDestination(() => {
+      await revealAuthOpening(() => {
         if(!callbackUser){
           showAuthOverlay('login');
           authUI.error('auth-error', 'This email link is invalid or expired. Request a new code to continue.');
@@ -7903,7 +8026,7 @@
     if(skippedLogin){
       await startAppForUser(null);
     } else {
-      await revealStartupDestination(() => showAuthOverlay('login'), {whileSignedOut:true});
+      await revealAuthOpening(() => showAuthOverlay('login'), true);
     }
   }
 

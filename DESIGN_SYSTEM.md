@@ -18,13 +18,13 @@ This guide describes Trackr’s Ember design. Its visual reference is CodeXr UI 
 | Confirmations and updates | Use a themed dialog with a visible Cancel action, clear consequences and a verb specific to the action. Focus Cancel first and layer the dialog above any open detail view. Present app updates in a compact notice with Later and Update now. Keep drafts and pending writes safe before reloading. |
 | Accessibility | Keep strong contrast in both themes, visible keyboard focus and accessible icon labels. Respect reduced motion. Test narrow widths and short heights before changing animation or fixed controls. |
 
-## Signature Dot opening
+## Opening motion
 
-On a new document, bring in the separated Outfit letters and coral dot against charcoal over the first 112 ms. The letters sweep in from the upper left while the dot arcs up from the lower right. By 560 ms they settle into Trackr’s monogram as the coral glow softens. Hold the completed mark for at least 240 ms. If startup takes longer, keep the mark still and show a short loading line.
+A signed-out launch brings in the centered Outfit monogram over 310 ms on charcoal with a coral glow. Over the next 410 ms, the mark recedes and the existing authentication card rises gently into place. The handoff also serves authentication links and keeps the card’s own form and submission animations.
 
-Once Home, sign-in or the PIN gate is ready, move and shrink the mark toward the upper left over 220 ms. Open a circle from that point over 490 ms to reveal the prepared screen. The opening runs for about 1.51 seconds when the destination is ready by the end of the hold.
+Signature plays when entering an authorized workspace after the existing success check, on session restore, or when opening the guest workspace. The larger letters and dot sweep together over charcoal and settle at 616 ms. Hold the finished mark through 880 ms while the dashboard prepares. Once ready, the mark travels for 280 ms toward the rail logo on desktop or the leading edge of the header on mobile. A circular opening grows from that point for 540 ms and reveals the live dashboard. A slow startup holds the completed mark with a loading line.
 
-The opening surface and the PWA manifest share the same charcoal base. Browser and operating-system splash graphics remain platform-controlled. Restore the destination’s chrome color as the circle opens. Reduced motion uses a static mark with immediate handoff on readiness. If motion is unavailable or interrupted, release the cover safely. The sign-out cover retains its regular loading treatment.
+For a PIN-protected launch, dissolve the cover into the opaque PIN gate and run Signature after a successful unlock. The PWA manifest and opening share the charcoal base. The operating system controls its own splash. The browser color follows the destination as it appears. Reduced motion and unavailable motion hand off as soon as the destination is ready. The sign-out cover retains its regular loading treatment.
 
 ## Authentication
 
