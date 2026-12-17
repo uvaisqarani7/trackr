@@ -6,7 +6,7 @@ const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/
 // tests/app-shell.test.cjs checks these digests against the repository files.
 const CORE_ASSETS = {
   'css/styles.css': 'sha256-P/uUbAwhzwiXN7d7vFr6491TLKVXp2c6ILparrx/P7U=',
-  'css/ember.css': 'sha256-OksJQC56FowwQnHWKQOx43CTSOTUcoW1/HH8nkFzg28=',
+  'css/ember.css': 'sha256-I9PzqzpM3q9HxVky2fQRb1vjR/0LJ9OTFThJPt92UF0=',
   'css/form-pickers.css': 'sha256-ovxcDoBOHzoVpfqiICcURgwb37Mnu2oiaENn+6AieGU=',
   'css/auth.css': 'sha256-7fPKJuRYYH9F1KUDu8FJ2dmPV6MvRizCPaOc12ZkIHY=',
   'css/interactions.css': 'sha256-gM/jzFSSW0oohmetpwMzK495pVHZ/7q6RHqIANy7x+A=',
@@ -18,9 +18,17 @@ const CORE_ASSETS = {
   'js/form-pickers.js': 'sha256-06Za/7bgRypz7lUAVA6WYh0pwY3FAF3KygiXIilZnVA=',
   'js/interactions.js': 'sha256-v+q962cIdBWODzj//JKeJ1bBL4TfqgG5EgA0rqIkS0E=',
   'js/auth.js': 'sha256-dLANecbShKma6bBUazAzAWMFP8+klcXW/cgF8goMdf4=',
-  'js/app.js': 'sha256-aak1cmIyjmO5+CYuFOVA0bjreA90buL19kBtgtdgw+4='
+  'js/app.js': 'sha256-S/hWYB0hzdPBHzPqNMTE202XjJYFPPiO6VEFghmkN+E='
 };
-const OPTIONAL_FILES = ['fonts/outfit-variable.woff2', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const OPTIONAL_FILES = {
+  'fonts/outfit-variable.woff2': '',
+  'manifest.json': '',
+  'icon-192.png': '', // Used by notification icons and badges.
+  'icon-tr-192-v105.png': 'sha256-l4LfqvN0OcalLLu35rZf/h8iPyrP/DiJW4MqcbEiqcE=',
+  'icon-tr-512-v105.png': 'sha256-ZbxjcB4TSFtAavHfxHZw3g8STyFOXUNtdgV7hC6AIqA=',
+  'icon-tr-maskable-192-v105.png': 'sha256-QWvk1HvT+MBOqpkS3zIXIWWYIEHRveK7bFOgoS6jELs=',
+  'icon-tr-maskable-512-v105.png': 'sha256-5dF+ywbsLJ/rSkeD8aazXkuLpgBpoOq0SeRjcIYi/Mc='
+};
 const scope = self.registration.scope;
 const indexUrl = new URL('index.html', scope).href;
 
@@ -91,7 +99,8 @@ async function cacheAppShell(cache) {
 
 async function cacheOptionalFiles(cache) {
   const sdk = new Request(AUTH_SDK, { mode: 'cors', credentials: 'omit', cache: 'reload' });
-  const files = OPTIONAL_FILES.map(path => new Request(new URL(path, scope), { cache: 'reload' }));
+  const files = Object.entries(OPTIONAL_FILES).map(([path, integrity]) =>
+    new Request(new URL(path, scope), { cache: 'reload', integrity }));
   await Promise.allSettled([...files.map(request => cache.add(request)), (async () => {
     try {
       const response = await fetch(sdk, { signal: AbortSignal.timeout?.(8000) });

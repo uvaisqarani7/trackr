@@ -1591,6 +1591,93 @@
       // The cover still has a static presentation when motion is unavailable.
     }
   }
+  function measureAuthDot(dot){
+    const letters = openingMark.querySelector('.opening-letters');
+    const style = getComputedStyle(letters);
+    const size = parseFloat(style.fontSize);
+    const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    if(!size || !document.fonts?.check(font, 'tr.')) return;
+
+    const canvas = document.createElement('canvas');
+    const sampleBase = Math.ceil(size);
+    canvas.width = canvas.height = sampleBase + 2;
+    const ink = canvas.getContext('2d');
+    if(!ink) return;
+    ink.font = font;
+    const marker = document.createElement('span');
+    marker.style.cssText = 'display:inline-block;width:0;height:0';
+    letters.append(marker);
+    const baseline = marker.getBoundingClientRect().top;
+    marker.remove();
+
+    const punctuation = ink.measureText('.');
+    const {left, top} = dot.getBoundingClientRect();
+    const halfHeight = (punctuation.actualBoundingBoxAscent + punctuation.actualBoundingBoxDescent) / 2;
+    if(!halfHeight) return;
+    const end = {
+      x: left + (punctuation.actualBoundingBoxRight - punctuation.actualBoundingBoxLeft) / 2,
+      y: baseline - punctuation.actualBoundingBoxAscent + halfHeight
+    };
+    const range = document.createRange();
+    const text = letters.firstChild;
+    const [t, r] = Array.from(text.data, (letter, index) => {
+      range.setStart(text, index);
+      range.setEnd(text, index + 1);
+      const box = range.getBoundingClientRect();
+      const ascent = ink.measureText(letter).actualBoundingBoxAscent;
+      ink.clearRect(0, 0, canvas.width, canvas.height);
+      ink.fillText(letter, 0, sampleBase);
+      // Use the top of the actual ink so the dot sits on the stem and shoulder.
+      const {data} = ink.getImageData(0, Math.floor(sampleBase - ascent), canvas.width, Math.ceil(size * .065));
+      let weight = 0, weightedX = 0;
+      for(let i = 3; i < data.length; i += 4){
+        weight += data[i];
+        weightedX += data[i] * (Math.floor(i / 4) % canvas.width + .5);
+      }
+      const crest = weight ? weightedX / weight : box.width / 2;
+      return {x: box.left + crest, y: baseline - ascent - halfHeight};
+    });
+    return {t, r, end, size, halfHeight, origin: `${(end.x - left) / size}em ${(end.y - top) / size}em`};
+  }
+  const authDotDuration = 1050;
+  function animateAuthDot(run, dot){
+    if(!canAnimateOpening(run) || !dot.animate) return;
+    try{
+      const geometry = measureAuthDot(dot);
+      if(!geometry) return;
+      const {t, r, end, size, halfHeight, origin} = geometry;
+      const frames = [];
+      function pose(time, point, scaleX = 1, scaleY = 1, lift = 0, opacity = 1, easing = 'linear'){
+        const x = (point.x - end.x) / size;
+        const y = (point.y - end.y + halfHeight * (1 - scaleY) - lift) / size;
+        frames.push({
+          offset: time / authDotDuration, opacity, transformOrigin: origin, easing,
+          transform: `translate(${x}em, ${y}em) scale(${scaleX}, ${scaleY})`
+        });
+      }
+      function jump(from, to, start, finish, height){
+        for(let step = 1; step <= 12; step++){
+          const travel = step / 12;
+          const point = {x: from.x + (to.x - from.x) * travel, y: from.y + (to.y - from.y) * travel};
+          pose(start + (finish - start) * travel, point, 1, 1, 4 * height * travel * (1 - travel));
+        }
+      }
+      pose(0, t, .38, .45, 0, 0, 'cubic-bezier(.22,.72,.23,1)');
+      pose(122, t, .94, 1.08, size * .13, 1, 'ease-in');
+      pose(225, t, 1.04, .95, 0, 1, 'ease-out');
+      pose(250, t);
+      jump(t, r, 250, 533, size * .36);
+      pose(550, r, 1.16, .84, 0, 1, 'ease-out');
+      pose(571, r, .96, 1.06);
+      jump(r, end, 571, 835, size * .31);
+      pose(850, end, 1.15, .85, 0, 1, 'ease-out');
+      pose(885, end, .98, 1.027, size * .013, 1, 'ease-in-out');
+      frames.push({offset: 915 / authDotDuration, transform:'none'}, {offset:1, transform:'none'});
+      return animateOpening(run, dot, frames, authDotDuration, 'linear');
+    }catch(e){
+      // The static monogram can still hand off if glyph geometry is unavailable.
+    }
+  }
   function finishOpening(run){
     if(run !== activeOpening) return;
     run.controller.abort();
@@ -1620,10 +1707,13 @@
     }
     const signature = kind === 'signature';
     const dot = openingMark.querySelector('.opening-dot');
-    const name = signature ? 'signature-dot' : 'auth-opening-dot';
     let formation;
-    try{ formation = dot.getAnimations?.().find(animation => animation.animationName === name); }catch(e){}
-    run.formed = waitForOpeningMotion(run, formation, signature ? 1110 : 880);
+    if(kind === 'auth'){
+      formation = animateAuthDot(run, dot);
+    }else if(signature){
+      try{ formation = dot.getAnimations?.().find(animation => animation.animationName === 'signature-dot'); }catch(e){}
+    }
+    run.formed = waitForOpeningMotion(run, formation, signature ? 1110 : authDotDuration + 230);
     return run;
   }
 

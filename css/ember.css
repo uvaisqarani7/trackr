@@ -559,23 +559,7 @@ html[data-theme="dark"] #loading-overlay[data-intro] { --opening-rim: #f3a18b78;
 
 @media (prefers-reduced-motion: no-preference) {
   #loading-overlay[data-intro="auth"] .opening-letters {
-    animation: auth-opening-letters 420ms cubic-bezier(.2,.68,.28,1) both;
-  }
-  #loading-overlay[data-intro="auth"] .opening-dot {
-    position: relative;
-    transform-origin: 50% 83%;
-    animation: auth-opening-dot 650ms linear both, auth-opening-dot-travel 450ms cubic-bezier(.3,.08,.22,1) both;
-  }
-  #loading-overlay[data-intro="auth"] .opening-dot::after {
-    content: "";
-    position: absolute;
-    inset: 79% auto auto 56%;
-    translate: -50% -50%;
-    width: .18em;
-    aspect-ratio: 1;
-    border: 1px solid var(--accent);
-    border-radius: 50%;
-    animation: auth-opening-ripple 210ms 440ms ease-out both;
+    animation: auth-opening-letters 180ms ease-out both;
   }
   #loading-overlay[data-intro="signature"] .opening-backdrop[data-wipe]::after {
     animation: signature-reveal-surface 120ms ease-out both;
@@ -596,24 +580,8 @@ html[data-theme="dark"] #loading-overlay[data-intro] { --opening-rim: #f3a18b78;
 }
 
 @keyframes auth-opening-letters {
-  0%, 30% { opacity: 0; transform: translateY(.12em); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes auth-opening-dot-travel {
-  0%, 33.333% { translate: -.91em 0; }
-  100% { translate: 0 0; }
-}
-@keyframes auth-opening-dot {
-  0% { opacity: 0; transform: translateY(.47em) scale(.38); animation-timing-function: cubic-bezier(.2,.65,.35,1); }
-  23.077% { opacity: 1; transform: translateY(.47em) scale(.86); animation-timing-function: cubic-bezier(.27,.05,.27,1); }
-  59% { opacity: 1; transform: translateY(-.065em) scale(1); animation-timing-function: cubic-bezier(.5,0,.5,1); }
-  69.231% { opacity: 1; transform: translateY(0) scale(1.1,.92); animation-timing-function: ease-out; }
-  82% { opacity: 1; transform: translateY(-.018em) scale(.98,1.02); animation-timing-function: ease-in-out; }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes auth-opening-ripple {
-  0% { opacity: .32; transform: scale(.65); }
-  100% { opacity: 0; transform: scale(2.1); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes signature-reveal-surface {
   from { opacity: 0; }
