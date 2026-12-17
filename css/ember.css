@@ -495,18 +495,20 @@ body .search-overlay-header { flex-shrink: 0; }
 }
 html[data-theme="dark"] #loading-overlay[data-intro] { --opening-rim: #f3a18b78; }
 #loading-overlay[data-intro] .opening-backdrop {
-  --opening-field:
-    linear-gradient(180deg, var(--opening-base), transparent 28%),
-    radial-gradient(ellipse at 29% 18%, #ffad9873, transparent 57%),
-    linear-gradient(138deg, #fa8c7c, #ee7667 52%, #cc5c52);
+  --opening-field: radial-gradient(ellipse min(560px, 80vw) min(430px, 48vh) at center, #482a28, #2b2022 49%, transparent);
   display: block;
   background-image: var(--opening-field);
 }
 #loading-overlay[data-intro] .opening-backdrop[data-wipe] {
   --opening-aperture: radial-gradient(circle at var(--opening-origin), transparent var(--opening-radius), #000 calc(var(--opening-radius) + 1px));
+  --opening-feather: min(calc(var(--opening-radius) * .42), clamp(76px, 23vmin, 170px));
   background-image:
     radial-gradient(circle at var(--opening-origin), transparent var(--opening-radius),
       var(--opening-rim) calc(var(--opening-radius) + 1px), transparent calc(var(--opening-radius) + 7px)),
+    radial-gradient(circle at var(--opening-origin), #fa8c7c var(--opening-radius),
+      #ee7667ed calc(var(--opening-radius) + var(--opening-feather) * .26),
+      #e16d5e73 calc(var(--opening-radius) + var(--opening-feather) * .64),
+      #cc5c5200 calc(var(--opening-radius) + var(--opening-feather))),
     var(--opening-field);
   -webkit-mask-image: var(--opening-aperture);
   mask-image: var(--opening-aperture);
@@ -518,16 +520,13 @@ html[data-theme="dark"] #loading-overlay[data-intro] { --opening-rim: #f3a18b78;
   translate: -50% -50%;
   width: min(630px, 96vw);
   height: min(530px, 67vh);
-  background: radial-gradient(ellipse, #ffc3a674, #ffab932b 48%, transparent 72%);
+  background: radial-gradient(ellipse, #fc776550, #dc514a1a 40%, transparent 70%);
   opacity: .62;
 }
 #loading-overlay[data-intro] .trackr-monogram {
   position: relative;
-  color: #4b1e2a;
   font-size: var(--opening-mark-size);
-  text-shadow: 0 2px 16px #ffb59990, 0 0 34px #ff9f825a;
 }
-#loading-overlay[data-intro] .opening-dot { color: #8e2e39; }
 #loading-overlay[data-intro="auth"] { --opening-mark-size: clamp(83px, 14vw, 120px); }
 #loading-overlay:is([data-intro="boot"], [data-intro="pin"]) .trackr-monogram { visibility: hidden; }
 #loading-overlay[data-intro] .loading-text {
@@ -547,8 +546,7 @@ html[data-theme="dark"] #loading-overlay[data-intro] { --opening-rim: #f3a18b78;
   width: 24px;
   height: 2px;
   border-radius: 2px;
-  background: linear-gradient(90deg, #672531, #913f43, #672531);
-  box-shadow: 0 0 8px #ffbc9a70;
+  background: var(--peach);
   opacity: .35;
 }
 /* The PIN surface must already be opaque underneath the departing cover. */
