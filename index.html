@@ -6,9 +6,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Trackr — Track. Manage. Grow.</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#171719">
+<meta name="theme-color" content="#d26b5e">
 <style>
-  html[data-opening], #loading-overlay[data-intro] .opening-backdrop { background-color: #171719; }
+  :root { --opening-base: #d26b5e; }
+  html[data-opening], #loading-overlay[data-intro] .opening-backdrop { background-color: var(--opening-base); }
   html[data-opening] body > :not(#loading-overlay) { visibility: hidden; }
   #loading-overlay[data-intro] { position: fixed; inset: 0; z-index: 5100; }
   #loading-overlay[data-intro] .opening-backdrop { position: absolute; inset: 0; }
@@ -16,6 +17,7 @@
 <script>
   window.trackrAppearance = (() => {
     const meta = document.querySelector('meta[name="theme-color"]');
+    const openingColor = meta.content;
     const darkPresets = ['dark', 'crimson', 'black', 'webline', 'sunset', 'mounty', 'reddy'];
     function normalizeTheme(theme) {
       return darkPresets.includes(theme) ? 'dark' : 'light';
@@ -25,7 +27,7 @@
     let opening = true;
     function syncThemeColor(theme) {
       appliedTheme = theme;
-      const color = opening ? '#171719' : authVisible ? '#110e14' : theme === 'dark' ? '#0f0f11' : '#f3f3f4';
+      const color = opening ? openingColor : authVisible ? '#110e14' : theme === 'dark' ? '#0f0f11' : '#f3f3f4';
       if(meta.content !== color) meta.content = color;
     }
     // Match the saved appearance before the application scripts load.

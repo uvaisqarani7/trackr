@@ -6,7 +6,7 @@ const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/
 // tests/app-shell.test.cjs checks these digests against the repository files.
 const CORE_ASSETS = {
   'css/styles.css': 'sha256-P/uUbAwhzwiXN7d7vFr6491TLKVXp2c6ILparrx/P7U=',
-  'css/ember.css': 'sha256-vXS/vf1S4PL79Ezlf+eGEcWMAf5NsVU9g+wlx2GflRM=',
+  'css/ember.css': 'sha256-ZlPp5SaiODaR6Xhuk+JP2Scw9oaDlnVBkAt0+69mE7g=',
   'css/form-pickers.css': 'sha256-ovxcDoBOHzoVpfqiICcURgwb37Mnu2oiaENn+6AieGU=',
   'css/auth.css': 'sha256-7fPKJuRYYH9F1KUDu8FJ2dmPV6MvRizCPaOc12ZkIHY=',
   'css/interactions.css': 'sha256-gM/jzFSSW0oohmetpwMzK495pVHZ/7q6RHqIANy7x+A=',
@@ -18,7 +18,7 @@ const CORE_ASSETS = {
   'js/form-pickers.js': 'sha256-06Za/7bgRypz7lUAVA6WYh0pwY3FAF3KygiXIilZnVA=',
   'js/interactions.js': 'sha256-v+q962cIdBWODzj//JKeJ1bBL4TfqgG5EgA0rqIkS0E=',
   'js/auth.js': 'sha256-dLANecbShKma6bBUazAzAWMFP8+klcXW/cgF8goMdf4=',
-  'js/app.js': 'sha256-6sTEFL4OdKmjWO6e1ql0XJRkxVot76hSweTqwyFi97k='
+  'js/app.js': 'sha256-ozi7jXqvrTCmULItkIodZM9lozmK7OKbpCdP7Htxh0Q='
 };
 const OPTIONAL_FILES = ['fonts/outfit-variable.woff2', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 const scope = self.registration.scope;

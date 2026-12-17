@@ -1635,7 +1635,6 @@
       present();
       await run.formed;
       if(run !== activeOpening || (whileSignedOut && appStarted)) return;
-      window.trackrAppearance.setOpening(false);
       const duration = 410;
       animateOpening(run, openingMark, [
         {opacity:1, transform:'none'}, {opacity:0, transform:'translateY(-12px) scale(.84)'}
@@ -1660,7 +1659,6 @@
       document.getElementById('pinlock-overlay').classList.add('open');
       lockBodyScroll();
       document.documentElement.removeAttribute('data-opening');
-      window.trackrAppearance.setOpening(false);
       const duration = 230;
       const fade = animateOpening(run, openingCover, [{opacity:1}, {opacity:0}], duration, 'ease-out');
       await waitForOpeningMotion(run, fade, duration + 230);
@@ -1670,12 +1668,15 @@
   }
 
   async function wipeOpeningBackdrop(run, x, y){
-    const reach = Math.hypot(Math.max(x, openingCover.clientWidth-x), Math.max(y, openingCover.clientHeight-y)) + 2;
+    const farX = Math.max(x, openingCover.clientWidth-x);
+    const reach = Math.hypot(farX, Math.max(y, openingCover.clientHeight-y)) + 2;
+    const topReach = Math.hypot(farX, y);
     openingBackdrop.style.setProperty('--opening-origin', `${x}px ${y}px`);
     openingBackdrop.style.setProperty('--opening-radius', '0px');
     openingBackdrop.dataset.wipe = '';
     const duration = 540;
     let frame, previous, elapsed = 0, didStart;
+    let chromePending = true;
     const ready = new Promise(resolve => { didStart = resolve; });
     const finished = new Promise(resolve => {
       function draw(time){
@@ -1685,6 +1686,11 @@
         const progress = Math.min(1, elapsed / duration);
         const radius = reach * progress * progress * (3 - 2 * progress);
         openingBackdrop.style.setProperty('--opening-radius', radius.toFixed(2) + 'px');
+        // Match the browser chrome after the circle has revealed the top edge.
+        if(chromePending && radius >= topReach){
+          chromePending = false;
+          window.trackrAppearance.setOpening(false);
+        }
         if(progress < 1) frame = requestAnimationFrame(draw);
         else resolve();
       }
@@ -1725,7 +1731,6 @@
       if(!travel) return;
       await waitForOpeningMotion(run, travel, duration + 230);
       if(!canAnimateOpening(run) || isAppLocked) return;
-      window.trackrAppearance.setOpening(false);
       animateOpening(run, openingMark, [{opacity:1}, {opacity:0}], 180, 'ease-in');
       await wipeOpeningBackdrop(run, x, y);
     }catch(e){

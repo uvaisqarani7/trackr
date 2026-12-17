@@ -6,7 +6,9 @@ Draft PR #97 separates the launch paths from revision `3ef6324`. The shared corn
 
 Signature runs after the existing sign-in success check, on a restored session, and when entering or reopening the guest workspace. A protected launch shows the opaque PIN gate first and plays Signature once after unlock. Slow startup holds the finished mark and shows a loading cue. Reduced motion hands off when ready.
 
-The revision stays on v1.05 and build `v105` with refreshed asset digests. Chromium checks covered desktop and 320, 390 and 430 px launches, Light and Dark Home, PIN, session restoration, failed and successful login, delayed startup, animation fallbacks and background resume. A standalone app window closed and reopened with the session and cached assets while the network was blocked. The v104-to-v105 upgrade retained guest data, a fixture session and the saved theme. All 14 Node regressions and 38 browser money checks passed. Physical-device review is pending.
+The palette revision applies one coral-salmon field, deep red mark, peach glow and shaded loading cue to both entrances. The wipe rim is softer for Dark. The browser chrome keeps the shared coral through the cover and adopts the dashboard color when the circle crosses the top edge. Auth and PIN adopt their destination chrome after the fade. The manifest uses the same coral for the platform splash.
+
+The revision stays on v1.05 and build `v105` with refreshed asset digests. Recorded Chromium frames showed the shared palette and the live reveal into Light and Dark. Tests covered desktop and 320, 390 and 430 px launches, PIN, session restoration, failed and successful login, delayed startup, animation fallbacks and background resume. A standalone app window closed and reopened with the session and cached assets while the network was blocked. The v104-to-v105 upgrade retained guest data, a fixture session and the saved theme. All 14 Node regressions and 38 browser money checks passed. Physical-device review is pending.
 
 ## v1.04 revealed password motion and release labels
 
