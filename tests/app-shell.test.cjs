@@ -10,6 +10,7 @@ const html = source('index.html');
 const worker = source('sw.js');
 const build = html.match(/<meta name="trackr-build" content="(v\d+)">/)[1];
 const localAssets = [...html.matchAll(/(?:src|href)="((?:css|js)\/[^"]+)"/g)].map(match => match[1]);
+const launcherIcons = new Set(JSON.parse(source('manifest.json')).icons.map(icon => icon.src));
 const scope = 'https://preview.example/trackr/';
 const sdk = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
 const href = value => new URL(value.url || value, scope).href;
@@ -24,8 +25,9 @@ function harness() {
     if (offline) throw new Error('offline');
     const path = url.pathname.slice(new URL(scope).pathname.length);
     const isAsset = url.origin === new URL(scope).origin && /^(css|js)\//.test(path);
-    const type = url.pathname.endsWith('/') ? 'text/html' : path.endsWith('.css') ? 'text/css' : 'text/javascript';
-    const body = isAsset ? source(path) : type === 'text/html' ? html : url.pathname;
+    const isIcon = url.origin === new URL(scope).origin && launcherIcons.has(path);
+    const type = isIcon ? 'image/png' : url.pathname.endsWith('/') ? 'text/html' : path.endsWith('.css') ? 'text/css' : 'text/javascript';
+    const body = isIcon ? readFileSync(join(__dirname, '..', path)) : isAsset ? source(path) : type === 'text/html' ? html : url.pathname;
     const response = overrides.has(url.href) ? overrides.get(url.href)() : new Response(body, {headers: {'Content-Type': type}});
     if (request.integrity && response.ok) {
       const expected = digest(Buffer.from(await response.clone().arrayBuffer()));
@@ -86,6 +88,13 @@ test('one fresh document and the exact scripts/styles it names work offline', as
     assert.equal(await (await h.request(route, 'navigate')).text(), html);
   }
   for (const path of localAssets) assert.equal(await (await h.request(path)).text(), source(path.split('?')[0]));
+  for (const path of launcherIcons) {
+    const bytes = readFileSync(join(__dirname, '..', path));
+    assert.equal(h.requests.find(request => request.url === href(path))?.integrity, digest(bytes));
+    const cached = await h.request(path);
+    assert.equal(cached.headers.get('Content-Type'), 'image/png');
+    assert.deepEqual(Buffer.from(await cached.arrayBuffer()), bytes);
+  }
   await assert.rejects(h.request('missing.css'), /offline/);
   assert.equal(h.request('https://db.example/rest/v1/entries'), undefined);
 });

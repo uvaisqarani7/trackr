@@ -18,6 +18,18 @@ This guide describes Trackr’s Ember design. Its visual reference is CodeXr UI 
 | Confirmations and updates | Use a themed dialog with a visible Cancel action, clear consequences and a verb specific to the action. Focus Cancel first and layer the dialog above any open detail view. Present app updates in a compact notice with Later and Update now. Keep drafts and pending writes safe before reloading. |
 | Accessibility | Keep strong contrast in both themes, visible keyboard focus and accessible icon labels. Respect reduced motion. Test narrow widths and short heights before changing animation or fixed controls. |
 
+## Opening motion
+
+A signed-out launch starts on charcoal with a warm coral glow. The dot pops up from the top of the Outfit `t`, follows a parabolic arc to the top of the `r`, then bounces into the period position. The two landings compress briefly. The dot is above the `t` by 250 ms, lands on the `r` by 550 ms, and lands at the period by 850 ms. Its targets use the rendered Outfit ink geometry. Hold the settled monogram through 1,050 ms, then dissolve to the existing authentication card over 300 ms.
+
+Signature plays when entering an authorized workspace after the existing success check, on session restore, or when opening the guest workspace. The larger letters and dot sweep together over charcoal and settle at 616 ms. Hold the finished mark through 880 ms while the dashboard prepares. Once ready, the mark travels for 280 ms toward the rail logo on desktop or the leading edge of the header on mobile. The circular opening grows from that point for 540 ms, revealing the live dashboard inside the circle. The remaining cover fills with a soft coral-salmon gradient as the circle starts. The color blends in over the first 120 ms of the wipe. A slow startup holds the completed mark with the warm loading line.
+
+Light and Dark share the charcoal stage and coral-salmon reveal field. The saved destination theme softens the edge highlight for Dark. The browser chrome stays charcoal until the circle reveals the top row, then matches the destination. For a PIN-protected launch, dissolve the cover into the opaque PIN gate and run Signature after a successful unlock. Auth and PIN restore their destination chrome when the dissolve finishes. The PWA manifest uses the charcoal base for the platform splash. Reduced motion and unavailable motion hand off as soon as the destination is ready. The sign-out cover retains its regular loading treatment.
+
+## Application icons
+
+The launcher, favicon and Apple touch icons use the Outfit `tr.` monogram on an opaque charcoal gradient with peach letters and a coral dot. Standard and maskable PNGs come in 192 and 512 px sizes. The maskable artwork fits inside the central safe circle so the launcher can apply its own shape.
+
 ## Authentication
 
 All account screens share a dark, scrollable card with the Trackr monogram, Outfit, coral gradient actions and a soft coral glow. The card and browser theme color use the auth palette while the gate is open. The dashboard uses the saved appearance when the gate closes. [Motion reference](https://codexrui.com/components/login-animation-v5)

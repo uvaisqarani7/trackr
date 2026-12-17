@@ -480,6 +480,137 @@ body .search-overlay-header { flex-shrink: 0; }
 #loading-overlay { background: radial-gradient(ellipse at 50% 48%,#382624,#171719 64%); }
 #loading-overlay .trackr-monogram { font-size: 51px; }
 #loading-overlay .loading-text { color: #ded7d7; font-weight: 470; }
+
+/* The authentication and workspace entrances share the cover. */
+#loading-overlay .opening-letters { color: inherit; }
+#loading-overlay :is(.opening-wait, .opening-backdrop) { display: none; }
+#loading-overlay[data-intro] {
+  --opening-mark-size: clamp(128px, calc(92px + 8.8vw), 218px);
+  --opening-formation: 880ms;
+  --opening-rim: #ffc0a9b3;
+  background: none;
+  transition: none;
+  overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+html[data-theme="dark"] #loading-overlay[data-intro] { --opening-rim: #f3a18b78; }
+#loading-overlay[data-intro] .opening-backdrop {
+  display: block;
+  background-image: radial-gradient(ellipse min(560px, 80vw) min(430px, 48vh) at center, #482a28, #2b2022 49%, transparent);
+}
+#loading-overlay[data-intro] .opening-backdrop[data-wipe] {
+  --opening-aperture: radial-gradient(circle at var(--opening-origin), transparent var(--opening-radius), #000 calc(var(--opening-radius) + 1px));
+  -webkit-mask-image: var(--opening-aperture);
+  mask-image: var(--opening-aperture);
+}
+#loading-overlay[data-intro="signature"] .opening-backdrop[data-wipe]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at var(--opening-origin), transparent var(--opening-radius),
+      var(--opening-rim) calc(var(--opening-radius) + 1px), transparent calc(var(--opening-radius) + 7px)),
+    linear-gradient(180deg, #d26b5e, transparent 28%),
+    radial-gradient(ellipse at 29% 18%, #ffad9873, transparent 57%),
+    linear-gradient(138deg, #fa8c7c, #ee7667 52%, #cc5c52);
+}
+#loading-overlay[data-intro] .opening-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: min(630px, 96vw);
+  height: min(530px, 67vh);
+  background: radial-gradient(ellipse, #fc776550, #dc514a1a 40%, transparent 70%);
+  opacity: .62;
+}
+#loading-overlay[data-intro] .trackr-monogram {
+  position: relative;
+  font-size: var(--opening-mark-size);
+}
+#loading-overlay[data-intro="auth"] { --opening-mark-size: clamp(59px, 14vw, 84px); }
+#loading-overlay[data-intro="auth"] .opening-backdrop {
+  background-image: radial-gradient(ellipse min(460px, 88vw) min(340px, 55vh) at center, #362624, transparent);
+}
+#loading-overlay[data-intro="auth"] .opening-backdrop::before { content: none; }
+#loading-overlay:is([data-intro="boot"], [data-intro="pin"]) .trackr-monogram { visibility: hidden; }
+#loading-overlay[data-intro] .loading-text {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+#loading-overlay[data-intro] :is(.opening-dot, .opening-letters) { display: inline-block; }
+#loading-overlay:is([data-intro="boot"], [data-intro="signature"]):not([data-ready]) .opening-wait {
+  display: block;
+  position: absolute;
+  inset: calc(50% + var(--opening-mark-size) * .57 + 14px) auto auto 50%;
+  translate: -50% 0;
+  width: 24px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--peach);
+  opacity: .35;
+}
+/* The PIN surface must already be opaque underneath the departing cover. */
+#loading-overlay[data-intro] ~ #pinlock-overlay { transition: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #loading-overlay[data-intro="auth"] .opening-letters {
+    animation: auth-opening-letters 180ms ease-out both;
+  }
+  #loading-overlay[data-intro="signature"] .opening-backdrop[data-wipe]::after {
+    animation: signature-reveal-surface 120ms ease-out both;
+  }
+  #loading-overlay[data-intro="signature"] .opening-backdrop::before {
+    animation: signature-glow var(--opening-formation) ease-in-out both;
+  }
+  #loading-overlay[data-intro="signature"] .opening-letters {
+    animation: signature-letters var(--opening-formation) cubic-bezier(.22,.73,.25,1) both;
+  }
+  #loading-overlay[data-intro="signature"] .opening-dot {
+    transform-origin: 50% 83%;
+    animation: signature-dot var(--opening-formation) cubic-bezier(.22,.72,.26,1) both;
+  }
+  #loading-overlay[data-intro="boot"] .opening-wait { animation: signature-wait .8s .55s ease-in-out infinite alternate both; }
+  #loading-overlay[data-intro="signature"] .opening-wait { animation: signature-wait .8s var(--opening-formation) ease-in-out infinite alternate both; }
+  html[data-opening] #view-home.active .overview-grid > .card { animation-play-state: paused; }
+}
+
+@keyframes auth-opening-letters {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes signature-reveal-surface {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes signature-letters {
+  0% { opacity: 0; transform: translate(-.62em, -.34em) rotate(-17deg) scale(.68); }
+  14% { opacity: 1; transform: translate(-.52em, -.23em) rotate(-14deg) scale(.78); animation-timing-function: cubic-bezier(.44,0,.23,1); }
+  46% { opacity: 1; transform: translate(-.11em, -.055em) rotate(-5deg) scale(.97); animation-timing-function: ease-out; }
+  61% { opacity: 1; transform: translate(.028em, .012em) rotate(1.8deg) scale(1.04); }
+  70%, 100% { opacity: 1; transform: none; }
+}
+@keyframes signature-dot {
+  0% { opacity: 0; transform: translate(.46em, .51em) scale(1.45); }
+  14% { opacity: 1; transform: translate(.56em, .43em) scale(2.25); animation-timing-function: cubic-bezier(.36,.03,.41,1); }
+  40% { opacity: 1; transform: translate(.33em, -.24em) scale(1.83); animation-timing-function: cubic-bezier(.37,.02,.36,1); }
+  61% { opacity: 1; transform: translate(-.025em, .022em) scale(1.22,.88); }
+  70%, 100% { opacity: 1; transform: none; }
+}
+@keyframes signature-glow {
+  0% { opacity: .2; transform: scale(.68); }
+  60% { opacity: 1; transform: scale(1.12); }
+  78%, 100% { opacity: .62; transform: none; }
+}
+@keyframes signature-wait {
+  0% { opacity: 0; transform: scaleX(.7); }
+  100% { opacity: .46; transform: scaleX(1); }
+}
+
 #upcoming-cashflow-card { scroll-margin: 18px; }
 @media (min-width: 781px) {
   #home-activity-list .activity-row { padding-block: 12px; }
@@ -625,7 +756,7 @@ body .search-overlay-header { flex-shrink: 0; }
   body .view.active:not(#view-home):not(#view-more), body :is(.more-sub,#more-menu).active { animation: nav-page-enter .23s cubic-bezier(.2,.75,.25,1); }
   body :is(#view-home,#view-more).active { animation: none; }
   .overview-grid :is(.btn-pill,.panel-link) { transition: transform .14s, background-color .14s; }
-  #loading-overlay .trackr-monogram { animation: card-arrive .28s ease-out both; }
+  #loading-overlay:not([data-intro]) .trackr-monogram { animation: card-arrive .28s ease-out both; }
   #view-home.active .overview-grid > .card { animation: card-arrive .28s cubic-bezier(.2,.7,.2,1) both; }
   #view-home.active :is(.overview-upcoming,.overview-goal,.overview-cash) { animation-delay: .04s; }
   .plot-line { stroke-dasharray: 1; animation: chart-draw .42s ease-out; }

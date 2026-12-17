@@ -1542,13 +1542,286 @@
     el.classList.remove('open');
     setTimeout(()=>{ if(!el.classList.contains('open')) el.style.display = 'none'; }, OVERLAY_ANIM_MS);
   }
-  // The loading screen only ever shows once at startup and is dismissed once init finishes -
-  // no need for the reusable open/close pair above, just a plain fade-out.
-  function fadeOutLoadingOverlay(){
-    const el = document.getElementById('loading-overlay');
-    if(!el || el.style.display==='none') return;
-    el.style.opacity = '0';
-    setTimeout(()=>{ el.style.display = 'none'; }, OVERLAY_ANIM_MS);
+  const openingCover = document.getElementById('loading-overlay');
+  const openingBackdrop = openingCover.querySelector('.opening-backdrop');
+  const openingMark = openingCover.querySelector('.trackr-monogram');
+  let activeOpening;
+  let signatureAfterPin = false;
+
+  function canAnimateOpening(run){
+    return !run.controller.signal.aborted && !run.interrupted && !document.hidden && !reducedMotion.matches;
+  }
+  function waitForOpeningMotion(run, motion, limit){
+    if(!motion?.finished || !canAnimateOpening(run)) return;
+    const {signal} = run.controller;
+    return new Promise(resolve => {
+      // A busy browser may start painting the motion after it was scheduled.
+      let timer = setTimeout(finish, limit + 500);
+      function finish(){
+        clearTimeout(timer);
+        timer = undefined;
+        document.removeEventListener('visibilitychange', interrupt);
+        reducedMotion.removeEventListener('change', interrupt);
+        signal.removeEventListener('abort', finish);
+        resolve();
+      }
+      function interrupt(){
+        if(!document.hidden && !reducedMotion.matches) return;
+        run.interrupted = true;
+        finish();
+      }
+      document.addEventListener('visibilitychange', interrupt);
+      reducedMotion.addEventListener('change', interrupt);
+      signal.addEventListener('abort', finish, {once:true});
+      motion.ready?.then(() => {
+        if(timer === undefined) return;
+        clearTimeout(timer);
+        timer = setTimeout(finish, limit);
+      }, finish);
+      motion.finished.then(finish, finish);
+    });
+  }
+  function animateOpening(run, element, frames, duration, easing){
+    if(!canAnimateOpening(run) || !element?.animate) return;
+    try{
+      const animation = element.animate(frames, {duration, easing, fill:'both'});
+      run.animations.push(animation);
+      return animation;
+    }catch(e){
+      // The cover still has a static presentation when motion is unavailable.
+    }
+  }
+  function measureAuthDot(dot){
+    const letters = openingMark.querySelector('.opening-letters');
+    const style = getComputedStyle(letters);
+    const size = parseFloat(style.fontSize);
+    const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    if(!size || !document.fonts?.check(font, 'tr.')) return;
+
+    const canvas = document.createElement('canvas');
+    const sampleBase = Math.ceil(size);
+    canvas.width = canvas.height = sampleBase + 2;
+    const ink = canvas.getContext('2d');
+    if(!ink) return;
+    ink.font = font;
+    const marker = document.createElement('span');
+    marker.style.cssText = 'display:inline-block;width:0;height:0';
+    letters.append(marker);
+    const baseline = marker.getBoundingClientRect().top;
+    marker.remove();
+
+    const punctuation = ink.measureText('.');
+    const {left, top} = dot.getBoundingClientRect();
+    const halfHeight = (punctuation.actualBoundingBoxAscent + punctuation.actualBoundingBoxDescent) / 2;
+    if(!halfHeight) return;
+    const end = {
+      x: left + (punctuation.actualBoundingBoxRight - punctuation.actualBoundingBoxLeft) / 2,
+      y: baseline - punctuation.actualBoundingBoxAscent + halfHeight
+    };
+    const range = document.createRange();
+    const text = letters.firstChild;
+    const [t, r] = Array.from(text.data, (letter, index) => {
+      range.setStart(text, index);
+      range.setEnd(text, index + 1);
+      const box = range.getBoundingClientRect();
+      const ascent = ink.measureText(letter).actualBoundingBoxAscent;
+      ink.clearRect(0, 0, canvas.width, canvas.height);
+      ink.fillText(letter, 0, sampleBase);
+      // Use the top of the actual ink so the dot sits on the stem and shoulder.
+      const {data} = ink.getImageData(0, Math.floor(sampleBase - ascent), canvas.width, Math.ceil(size * .065));
+      let weight = 0, weightedX = 0;
+      for(let i = 3; i < data.length; i += 4){
+        weight += data[i];
+        weightedX += data[i] * (Math.floor(i / 4) % canvas.width + .5);
+      }
+      const crest = weight ? weightedX / weight : box.width / 2;
+      return {x: box.left + crest, y: baseline - ascent - halfHeight};
+    });
+    return {t, r, end, size, halfHeight, origin: `${(end.x - left) / size}em ${(end.y - top) / size}em`};
+  }
+  const authDotDuration = 1050;
+  function animateAuthDot(run, dot){
+    if(!canAnimateOpening(run) || !dot.animate) return;
+    try{
+      const geometry = measureAuthDot(dot);
+      if(!geometry) return;
+      const {t, r, end, size, halfHeight, origin} = geometry;
+      const frames = [];
+      function pose(time, point, scaleX = 1, scaleY = 1, lift = 0, opacity = 1, easing = 'linear'){
+        const x = (point.x - end.x) / size;
+        const y = (point.y - end.y + halfHeight * (1 - scaleY) - lift) / size;
+        frames.push({
+          offset: time / authDotDuration, opacity, transformOrigin: origin, easing,
+          transform: `translate(${x}em, ${y}em) scale(${scaleX}, ${scaleY})`
+        });
+      }
+      function jump(from, to, start, finish, height){
+        for(let step = 1; step <= 12; step++){
+          const travel = step / 12;
+          const point = {x: from.x + (to.x - from.x) * travel, y: from.y + (to.y - from.y) * travel};
+          pose(start + (finish - start) * travel, point, 1, 1, 4 * height * travel * (1 - travel));
+        }
+      }
+      pose(0, t, .38, .45, 0, 0, 'cubic-bezier(.22,.72,.23,1)');
+      pose(122, t, .94, 1.08, size * .13, 1, 'ease-in');
+      pose(225, t, 1.04, .95, 0, 1, 'ease-out');
+      pose(250, t);
+      jump(t, r, 250, 533, size * .36);
+      pose(550, r, 1.16, .84, 0, 1, 'ease-out');
+      pose(571, r, .96, 1.06);
+      jump(r, end, 571, 835, size * .31);
+      pose(850, end, 1.15, .85, 0, 1, 'ease-out');
+      pose(885, end, .98, 1.027, size * .013, 1, 'ease-in-out');
+      frames.push({offset: 915 / authDotDuration, transform:'none'}, {offset:1, transform:'none'});
+      return animateOpening(run, dot, frames, authDotDuration, 'linear');
+    }catch(e){
+      // The static monogram can still hand off if glyph geometry is unavailable.
+    }
+  }
+  function finishOpening(run){
+    if(run !== activeOpening) return;
+    run.controller.abort();
+    openingCover.style.display = 'none';
+    for(const animation of run.animations) animation.cancel();
+    delete openingCover.dataset.intro;
+    delete openingCover.dataset.ready;
+    delete openingBackdrop.dataset.wipe;
+    openingBackdrop.removeAttribute('style');
+    window.trackrAppearance.setOpening(false);
+    activeOpening = undefined;
+  }
+  function beginOpening(kind){
+    const warm = openingCover.style.display === 'none';
+    if(activeOpening) finishOpening(activeOpening);
+    const run = {kind, controller:new AbortController(), animations:[]};
+    activeOpening = run;
+    openingCover.dataset.intro = kind;
+    openingCover.style.removeProperty('opacity');
+    openingCover.style.display = 'flex';
+    window.trackrAppearance.setOpening(true);
+
+    if(warm){
+      const duration = 140;
+      const fade = animateOpening(run, openingCover, [{opacity:0}, {opacity:1}], duration, 'ease-out');
+      run.covered = waitForOpeningMotion(run, fade, duration + 230);
+    }
+    const signature = kind === 'signature';
+    const dot = openingMark.querySelector('.opening-dot');
+    let formation;
+    if(kind === 'auth'){
+      formation = animateAuthDot(run, dot);
+    }else if(signature){
+      try{ formation = dot.getAnimations?.().find(animation => animation.animationName === 'signature-dot'); }catch(e){}
+    }
+    run.formed = waitForOpeningMotion(run, formation, signature ? 1110 : authDotDuration + 230);
+    return run;
+  }
+
+  async function revealAuthOpening(present, whileSignedOut = false){
+    if(whileSignedOut && appStarted) return;
+    const run = beginOpening('auth');
+    try{
+      document.documentElement.removeAttribute('data-opening');
+      present();
+      await run.formed;
+      if(run !== activeOpening || (whileSignedOut && appStarted)) return;
+      const duration = 300;
+      const fade = animateOpening(run, openingCover, [{opacity:1}, {opacity:0}], duration, 'ease-in-out');
+      await waitForOpeningMotion(run, fade, duration + 230);
+    }finally{
+      finishOpening(run);
+    }
+  }
+  async function revealStartupPin(){
+    const run = beginOpening('pin');
+    signatureAfterPin = true;
+    try{
+      await run.covered;
+      if(run !== activeOpening) return;
+      hideAuthOverlay();
+      lockApp();
+      document.getElementById('pinlock-overlay').classList.add('open');
+      lockBodyScroll();
+      document.documentElement.removeAttribute('data-opening');
+      const duration = 230;
+      const fade = animateOpening(run, openingCover, [{opacity:1}, {opacity:0}], duration, 'ease-out');
+      await waitForOpeningMotion(run, fade, duration + 230);
+    }finally{
+      finishOpening(run);
+    }
+  }
+
+  async function wipeOpeningBackdrop(run, x, y){
+    const farX = Math.max(x, openingCover.clientWidth-x);
+    const reach = Math.hypot(farX, Math.max(y, openingCover.clientHeight-y)) + 2;
+    const topReach = Math.hypot(farX, y);
+    openingBackdrop.style.setProperty('--opening-origin', `${x}px ${y}px`);
+    openingBackdrop.style.setProperty('--opening-radius', '0px');
+    openingBackdrop.dataset.wipe = '';
+    const duration = 540;
+    let frame, previous, elapsed = 0, didStart;
+    let chromePending = true;
+    const ready = new Promise(resolve => { didStart = resolve; });
+    const finished = new Promise(resolve => {
+      function draw(time){
+        if(previous === undefined) didStart();
+        else elapsed += Math.min(time - previous, 90);
+        previous = time;
+        const progress = Math.min(1, elapsed / duration);
+        const radius = reach * progress * progress * (3 - 2 * progress);
+        openingBackdrop.style.setProperty('--opening-radius', radius.toFixed(2) + 'px');
+        // Match the browser chrome after the circle has revealed the top edge.
+        if(chromePending && radius >= topReach){
+          chromePending = false;
+          window.trackrAppearance.setOpening(false);
+        }
+        if(progress < 1) frame = requestAnimationFrame(draw);
+        else resolve();
+      }
+      frame = requestAnimationFrame(draw);
+    });
+    try{
+      await waitForOpeningMotion(run, {ready, finished}, duration + 230);
+    }finally{
+      cancelAnimationFrame(frame);
+    }
+  }
+  async function revealSignatureOpening(run, present){
+    try{
+      await run.covered;
+      if(run !== activeOpening) return;
+      document.documentElement.removeAttribute('data-opening');
+      openingCover.dataset.ready = '';
+      present();
+      await run.formed;
+      if(!canAnimateOpening(run) || isAppLocked) return;
+      const gradient = 'radial-gradient(black, transparent)';
+      if(!CSS.supports('mask-image', gradient) && !CSS.supports('-webkit-mask-image', gradient)) return;
+      const railMark = document.querySelector('.rail-brand .trackr-monogram');
+      const rail = railMark.getBoundingClientRect();
+      const header = document.querySelector('.topbar-left').getBoundingClientRect();
+      const x = rail.width ? rail.left + rail.width / 2 : header.left + 29;
+      const y = rail.width ? rail.top + rail.height / 2 : header.top + header.height / 2;
+      const mark = openingMark.getBoundingClientRect();
+      const dx = x - mark.left - mark.width / 2, dy = y - mark.top - mark.height / 2;
+      const targetSize = rail.width ? parseFloat(getComputedStyle(railMark).fontSize) : 32;
+      const scale = targetSize / parseFloat(getComputedStyle(openingMark).fontSize);
+      const duration = 280;
+      const travel = animateOpening(run, openingMark, [
+        {transform:'none'},
+        {transform:`translate(${dx * .32}px, ${dy * .48}px) rotate(-5deg) scale(.66)`, offset:.44},
+        {transform:`translate(${dx}px, ${dy}px) scale(${scale})`}
+      ], duration, 'cubic-bezier(.32,.04,.26,1)');
+      if(!travel) return;
+      await waitForOpeningMotion(run, travel, duration + 230);
+      if(!canAnimateOpening(run) || isAppLocked) return;
+      animateOpening(run, openingMark, [{opacity:1}, {opacity:0}], 180, 'ease-in');
+      await wipeOpeningBackdrop(run, x, y);
+    }catch(e){
+      // Rendered Home stays available if the browser cannot draw the opening.
+    }finally{
+      finishOpening(run);
+    }
   }
   // Re-plays the shared viewFadeIn animation on an element whose CONTENT just changed in place
   // (no separate view/overlay to open/close around it) - used for the PIN-lock screen's
@@ -5822,7 +6095,12 @@
     // overlay - only the text/inputs change) - gives the step-to-step change its own visual cue
     // without needing separate view elements to swap between, unlike the auth overlay above.
     reTriggerFade(title); reTriggerFade(subtitle);
-    animateIn(overlay, 'flex');
+    if(mode === 'unlock' && document.querySelector('#loading-overlay[data-intro]')){
+      overlay.style.display = 'flex';
+      overlay.classList.add('open');
+    }else{
+      animateIn(overlay, 'flex');
+    }
     lockBodyScroll();
     updatePinAttemptsUI();
     setTimeout(()=>{ const i = mode==='recover' ? recoveryInput : pinInput; if(i) i.focus(); }, 60);
@@ -5831,6 +6109,17 @@
     animateOut(document.getElementById('pinlock-overlay'));
     unlockBodyScroll();
     if(pinLockoutInterval){ clearInterval(pinLockoutInterval); pinLockoutInterval = null; }
+  }
+  function dismissVerifiedPin(){
+    if(!signatureAfterPin){
+      hidePinOverlay();
+      return;
+    }
+    if(activeOpening?.kind === 'signature') return;
+    const run = beginOpening('signature');
+    revealSignatureOpening(run, () => {
+      if(!isAppLocked) hidePinOverlay();
+    }).finally(() => { signatureAfterPin = false; });
   }
   function showPinError(msg){
     const err = document.getElementById('pinlock-error');
@@ -5928,7 +6217,7 @@
       if(hashPin(val) === settings.appLockPin){
         await resetPinAttempts();
         isAppLocked = false;
-        hidePinOverlay();
+        dismissVerifiedPin();
         resetAppLockTimer();
       } else {
         await registerFailedPinAttempt();
@@ -5959,7 +6248,7 @@
         // contexts, where it's already false.
         isAppLocked = false;
         resetAppLockTimer();
-        hidePinOverlay();
+        dismissVerifiedPin();
         showAppToast(pinFlowContext==='recovery-reset' ? 'PIN reset — you\'re back in' : 'PIN saved', 'info');
       } else {
         pendingNewPin = null;
@@ -7608,7 +7897,12 @@
   let startAppForUserPromise = null;
   function startAppForUser(user){
     if(startAppForUserPromise) return startAppForUserPromise;
-    startAppForUserPromise = startAppForUserImpl(user).finally(()=>{ startAppForUserPromise = null; });
+    startAppForUserPromise = startAppForUserImpl(user).catch(error => {
+      if(activeOpening?.kind === 'signature' && !document.getElementById('auth-overlay').hidden){
+        finishOpening(activeOpening);
+      }
+      throw error;
+    }).finally(()=>{ startAppForUserPromise = null; });
     return startAppForUserPromise;
   }
   async function startAppForUserImpl(user){
@@ -7619,22 +7913,16 @@
       // from before login) for the entire network round-trip, then visibly flashes to the real
       // numbers once the pull finally completes and refreshAll() runs. Doing the data refresh
       // first means the screen underneath is already correct by the time it's ever shown.
+      const opening = isAppLocked ? null : beginOpening('signature');
       await attachUserAndSync(user, true);
       logHomeReveal('reauth');
-      hideAuthOverlay();
+      if(isAppLocked) await revealStartupPin();
+      else await revealSignatureOpening(opening || beginOpening('signature'), hideAuthOverlay);
       return;
     }
     appStarted = true;
-    // NOT hidden here (as this previously did) - on a completely fresh install (no prior guest
-    // session), the auth overlay IS the login form the user just submitted, and hiding it this
-    // early reveals the Home screen underneath before loadData()/attachUserAndSync()/refreshAll()
-    // below have populated it with anything real. The loading overlay isn't covering for it either
-    // at this point - it already faded out before this same auth screen first appeared. Moved to
-    // after refreshAll() so the first thing ever shown here is already correct, same principle as
-    // the appStarted branch above. (When a session already exists at page load, this whole
-    // function still runs through this branch, but the loading overlay - not this one - is what's
-    // actually covering the screen throughout, so this move doesn't change anything for that path.)
     try{ await loadData(); }catch(e){ console.error(e); }
+    const opening = settings.appLockEnabled && settings.appLockPin ? null : beginOpening('signature');
     await attachUserAndSync(user, false);
     // dedupeAccountsById() (inside loadData(), before currentUser existed) may have already
     // repaired a local id collision - push the corrected accounts/transactions up now that a user
@@ -7670,7 +7958,6 @@
     desktopMql.addEventListener('change', applyDesktopLayout);
     refreshAll();
     logHomeReveal('first-start');
-    hideAuthOverlay();
     renderCategoriesView();
     renderTabUI('home');
     history.replaceState({ tab:'home', sub:null }, '', '');
@@ -7690,8 +7977,11 @@
       if(!state.calculatorOpen){ closeCalculator(); }
       if(state.tab) renderTabUI(state.tab, state.sub);
     });
-    fadeOutLoadingOverlay();
-    if(settings.appLockEnabled && settings.appLockPin){ lockApp(); } else { resetAppLockTimer(); }
+    if(settings.appLockEnabled && settings.appLockPin) await revealStartupPin();
+    else {
+      await revealSignatureOpening(opening || beginOpening('signature'), hideAuthOverlay);
+      resetAppLockTimer();
+    }
     resetHideBalancesTimer();
     setInterval(maybeFireDueNotifications, 5*60*1000);
     window.addEventListener('online', ()=>{ if(currentUser) attachUserAndSync(currentUser,true); });
@@ -7786,16 +8076,17 @@
         }
       }catch(e){}
       if(history.replaceState) history.replaceState(null, '', location.pathname);
-      if(!callbackUser){
-        showAuthOverlay('login');
-        authUI.error('auth-error', 'This email link is invalid or expired. Request a new code to continue.');
-      }else if(authLink.type === 'signup'){
-        await signOutFromAuthLink();
-        showAuthView('auth-confirmed-view', 'Email confirmed');
-      }else{
-        showAuthResetPasswordView(callbackUser.email);
-      }
-      fadeOutLoadingOverlay();
+      if(callbackUser && authLink.type === 'signup') await signOutFromAuthLink();
+      await revealAuthOpening(() => {
+        if(!callbackUser){
+          showAuthOverlay('login');
+          authUI.error('auth-error', 'This email link is invalid or expired. Request a new code to continue.');
+        }else if(authLink.type === 'signup'){
+          showAuthView('auth-confirmed-view', 'Email confirmed');
+        }else{
+          showAuthResetPasswordView(callbackUser.email);
+        }
+      });
       handlingAuthSession = false;
       return;
     }
@@ -7824,8 +8115,7 @@
     if(skippedLogin){
       await startAppForUser(null);
     } else {
-      fadeOutLoadingOverlay();
-      showAuthOverlay('login');
+      await revealAuthOpening(() => showAuthOverlay('login'), true);
     }
   }
 
