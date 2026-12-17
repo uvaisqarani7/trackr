@@ -1619,11 +1619,11 @@
       run.covered = waitForOpeningMotion(run, fade, duration + 230);
     }
     const signature = kind === 'signature';
-    const part = signature ? openingMark.querySelector('.opening-dot') : openingMark;
-    const name = signature ? 'signature-dot' : 'auth-opening-mark';
+    const dot = openingMark.querySelector('.opening-dot');
+    const name = signature ? 'signature-dot' : 'auth-opening-dot';
     let formation;
-    try{ formation = part.getAnimations?.().find(animation => animation.animationName === name); }catch(e){}
-    run.formed = waitForOpeningMotion(run, formation, signature ? 1110 : 540);
+    try{ formation = dot.getAnimations?.().find(animation => animation.animationName === name); }catch(e){}
+    run.formed = waitForOpeningMotion(run, formation, signature ? 1110 : 880);
     return run;
   }
 
@@ -1635,13 +1635,7 @@
       present();
       await run.formed;
       if(run !== activeOpening || (whileSignedOut && appStarted)) return;
-      const duration = 410;
-      animateOpening(run, openingMark, [
-        {opacity:1, transform:'none'}, {opacity:0, transform:'translateY(-12px) scale(.84)'}
-      ], 310, 'ease-in-out');
-      animateOpening(run, document.querySelector('#auth-overlay .auth-card'), [
-        {opacity:.15, transform:'translateY(18px) scale(.965)'}, {opacity:1, transform:'none'}
-      ], duration, 'cubic-bezier(.2,.74,.28,1)');
+      const duration = 300;
       const fade = animateOpening(run, openingCover, [{opacity:1}, {opacity:0}], duration, 'ease-in-out');
       await waitForOpeningMotion(run, fade, duration + 230);
     }finally{
