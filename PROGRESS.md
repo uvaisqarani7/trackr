@@ -1,6 +1,6 @@
 # Trackr progress
 
-## v1.05 Signature Dot opening preview
+## v1.05 Signature Dot opening release
 
 The owner approved the openings, coral reveal and application appearance at `f75beaa` in draft PR #97. The final signed-out refinement measures the tops of the rendered Outfit letters. The dot pops from the `t`, arcs to the `r`, then bounces to its original punctuation position. The completed mark holds through 1,050 ms and dissolves into the existing card over 300 ms. Signature uses a larger monogram with an 880 ms formation and hold, a 280 ms move to the rail logo or mobile header, and a 540 ms circle that grows through the cover to reveal the prepared workspace.
 
@@ -10,7 +10,7 @@ Boot, formation, hold and travel use charcoal and a warm coral glow. At the star
 
 Build `v105` uses the Outfit monogram in new 192 and 512 px launcher icons, with dedicated maskable versions. The manifest, favicon and Apple touch links point to the new files. The service worker verifies and caches the four new PNGs. The manifest keeps the existing app identity and charcoal splash. The browser and Android launcher control when an existing shortcut or WebAPK refreshes its icon.
 
-Chromium recordings and desktop and mobile frames verified both jumps, their landings and the dissolve. Matched Signature frames were pixel-identical to `f75beaa` in Light and Dark. Desktop and 320, 390 and 430 px checks covered PIN, reduced motion, delayed startup, fallbacks and session restore. A clean standalone profile had an installable manifest and selected the new icon. The prior v105 standalone profile updated on the same app ID and reopened with the network blocked, its fixture ledger and theme intact and all four new icons cached. The v104-to-v105 upgrade retained guest data and a saved fixture session. All 14 Node regressions, 38 browser money checks and the fixture-based auth suite passed. Android launcher refresh and final device approval are pending.
+Chromium recordings and desktop and mobile frames verified both jumps, their landings and the dissolve. Matched Signature frames were pixel-identical to `f75beaa` in Light and Dark. Desktop and 320, 390 and 430 px checks covered PIN, reduced motion, delayed startup, fallbacks and session restore. A clean standalone profile had an installable manifest and selected the new icon. The prior v105 standalone profile updated on the same app ID and reopened with the network blocked, its fixture ledger and theme intact and all four new icons cached. The v104-to-v105 upgrade retained guest data and a saved fixture session. All 14 Node regressions, 38 browser money checks and the fixture-based auth suite passed. On 17 December 2026 the owner confirmed final approval of the reviewed application revision `74e9846` and explicitly authorized [PR #97](https://github.com/uvaisqarani7/trackr/pull/97) to merge into `main`. This approval covers the signed-out dot bounce, Signature opening and full coral wipe, and new PWA icon assets. Existing Android launcher icon refresh remains platform-controlled; the production install should be checked through the normal update path without clearing local data.
 
 ## v1.04 revealed password motion and release labels
 
