@@ -1,5 +1,19 @@
 # Trackr progress
 
+## v1.06 Liquid Mobile Navigation release
+
+The owner completed physical-device testing and approved v1.06 (internal build `v106`) at application revision `4eb4df6`. The approval covers the final icon-only liquid navigation in the charcoal mobile dock in Light and Dark and authorizes PR #98 for production. [PR #98](https://github.com/uvaisqarani7/trackr/pull/98)
+
+The `design/liquid-mobile-navigation` review branch starts from the v1.05 production release at `543337a`. The five mobile routes use a single asymmetric liquid contour over a charcoal dock. The shape stretches with travel distance, overshoots, rebounds and settles in about 426 ms. The fill and halo transition between mint, rose, blue, violet and amber. Route and accessibility state update on activation, and the next motion starts from the visible shape during rapid input. Reduced motion settles immediately.
+
+Chromium checked all five routes at 320, 390 and 430 px in Light and Dark, rapid input, Back/Forward, keyboard and forced-colors selection, asymmetric safe-area insets, calculator clearance and both directions of the theme reveal. The Home-to-More and More-to-Home recordings and intermediate frames captured the thin travel shape, overshoot and settling. Full-width jumps stretched to about 142 px across and 10 px high at 390 px, with a median paint interval of about 16.7 ms in the Chromium test. Expanded and collapsed desktop captures matched v1.05 pixel for pixel in both themes.
+
+All 14 Node regressions and 38 Chromium money checks passed. Separate v105 standalone profiles upgraded through the app update banner to v1.06, build `v106`. Offline reopening preserved the app identity, guest fixture entry, signed-in fixture session and synced balance, and saved Dark theme. The service worker caches the new dock script with its asset digest.
+
+The icon-only refinement centers the five icons in the 58 px floating dock and keeps their accessible names, current-page state and 48 px touch targets. The taller resting contour has clearance above and below. It compresses to the previous travel height, recovers its height on landing and settles on the existing 426 ms timing. Fixture recordings in both themes hold at Home, More and Home to show the resting shape and both directions of travel.
+
+The refinement passed the six mobile width and theme combinations, desktop pixel comparisons against v1.05, reduced motion, safe areas, calculator clearance, history navigation and both theme reveal directions. All 14 Node regressions and 38 Chromium money checks passed again. The v105-to-v106 standalone upgrade and offline reopening passed with guest data, a fixture session and the saved theme. The release uses v1.06 and includes refreshed digests for the dock CSS and script.
+
 ## v1.05 Signature Dot opening release
 
 The owner approved the openings, coral reveal and application appearance at `f75beaa` in draft PR #97. The final signed-out refinement measures the tops of the rendered Outfit letters. The dot pops from the `t`, arcs to the `r`, then bounces to its original punctuation position. The completed mark holds through 1,050 ms and dissolves into the existing card over 300 ms. Signature uses a larger monogram with an 880 ms formation and hold, a 280 ms move to the rail logo or mobile header, and a 540 ms circle that grows through the cover to reveal the prepared workspace.

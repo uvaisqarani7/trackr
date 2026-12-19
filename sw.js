@@ -1,4 +1,4 @@
-const SW_VERSION = 'v105';
+const SW_VERSION = 'v106';
 const CACHE_NAME = 'trackr-' + SW_VERSION;
 const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
 // Bump the shell version alongside the versioned local asset URLs in index.html.
@@ -6,7 +6,7 @@ const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/
 // tests/app-shell.test.cjs checks these digests against the repository files.
 const CORE_ASSETS = {
   'css/styles.css': 'sha256-P/uUbAwhzwiXN7d7vFr6491TLKVXp2c6ILparrx/P7U=',
-  'css/ember.css': 'sha256-I9PzqzpM3q9HxVky2fQRb1vjR/0LJ9OTFThJPt92UF0=',
+  'css/ember.css': 'sha256-CYQlAJt/CD0YGfdnYAsMhByMtjWyAbb6sSj0WrlKGPI=',
   'css/form-pickers.css': 'sha256-ovxcDoBOHzoVpfqiICcURgwb37Mnu2oiaENn+6AieGU=',
   'css/auth.css': 'sha256-7fPKJuRYYH9F1KUDu8FJ2dmPV6MvRizCPaOc12ZkIHY=',
   'css/interactions.css': 'sha256-gM/jzFSSW0oohmetpwMzK495pVHZ/7q6RHqIANy7x+A=',
@@ -18,7 +18,8 @@ const CORE_ASSETS = {
   'js/form-pickers.js': 'sha256-06Za/7bgRypz7lUAVA6WYh0pwY3FAF3KygiXIilZnVA=',
   'js/interactions.js': 'sha256-v+q962cIdBWODzj//JKeJ1bBL4TfqgG5EgA0rqIkS0E=',
   'js/auth.js': 'sha256-dLANecbShKma6bBUazAzAWMFP8+klcXW/cgF8goMdf4=',
-  'js/app.js': 'sha256-S/hWYB0hzdPBHzPqNMTE202XjJYFPPiO6VEFghmkN+E='
+  'js/liquid-dock.js': 'sha256-rCZHBiSeoTkXECQvZrrFCGtF4y1sP6GZXP8XTBeyzWY=',
+  'js/app.js': 'sha256-PxWcgvUnXbxxZq7zEhKLSKW0ULd71jrlaHW3nwcCDdA='
 };
 const OPTIONAL_FILES = {
   'fonts/outfit-variable.woff2': '',
