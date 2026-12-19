@@ -1148,10 +1148,15 @@
   const railRoutes = document.getElementById('rail-routes');
   const railScroll = rail.querySelector('.rail-scroll');
   const railIndicator = railRoutes.querySelector('.rail-indicator');
+  const liquidDock = window.createTrackrLiquidDock?.(rail, desktopMql);
 
-  function placeRailMarker(){
+  function placeRailMarker(animate = false){
     const button = railRoutes.querySelector('.active');
     if (!button || !button.offsetWidth) return;
+    if (!desktopMql.matches) {
+      liquidDock?.select(button, animate);
+      return;
+    }
     const box = button.getBoundingClientRect();
     const container = railRoutes.getBoundingClientRect();
     railRoutes.style.setProperty('--rail-x', (box.left - container.left) + 'px');
@@ -1187,7 +1192,7 @@
       if (button.top < scroller.top) railScroll.scrollTop += button.top - scroller.top - 4;
       else if (button.bottom > scroller.bottom) railScroll.scrollTop += button.bottom - scroller.bottom + 4;
     }
-    placeRailMarker();
+    placeRailMarker(animate);
   }
   function bindRailZoom(buttons){
     const motion = matchMedia('(min-width: 781px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
@@ -1280,8 +1285,8 @@
       if (button) switchTab(button.dataset.tab, button.dataset.sub);
     });
     desktopMql.addEventListener('change', () => { hideTip(); syncRailSelection(); });
-    if ('ResizeObserver' in window) new ResizeObserver(placeRailMarker).observe(railRoutes);
-    else window.addEventListener('resize', placeRailMarker);
+    if ('ResizeObserver' in window) new ResizeObserver(() => placeRailMarker()).observe(railRoutes);
+    else window.addEventListener('resize', () => placeRailMarker());
     syncRailSelection();
   }
   function renderTabUI(tabName, subName = null){

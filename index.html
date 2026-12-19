@@ -2,7 +2,7 @@
 <html lang="en" data-opening>
 <head>
 <meta charset="UTF-8">
-<meta name="trackr-build" content="v105">
+<meta name="trackr-build" content="v106">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Trackr — Track. Manage. Grow.</title>
 <link rel="manifest" href="manifest.json">
@@ -71,11 +71,11 @@
 <meta name="apple-mobile-web-app-title" content="Trackr">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-tr-192-v105.png">
 <link rel="preload" href="fonts/outfit-variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=v105">
-<link rel="stylesheet" href="css/ember.css?v=v105">
-<link rel="stylesheet" href="css/form-pickers.css?v=v105">
-<link rel="stylesheet" href="css/interactions.css?v=v105">
-<link rel="stylesheet" href="css/auth.css?v=v105">
+<link rel="stylesheet" href="css/styles.css?v=v106">
+<link rel="stylesheet" href="css/ember.css?v=v106">
+<link rel="stylesheet" href="css/form-pickers.css?v=v106">
+<link rel="stylesheet" href="css/interactions.css?v=v106">
+<link rel="stylesheet" href="css/auth.css?v=v106">
 </head>
 <body>
 
@@ -107,6 +107,24 @@
   <div class="rail-brand" aria-label="Trackr"><span class="trackr-monogram" aria-hidden="true">tr<span>.</span></span><span class="rail-wordmark" aria-hidden="true">Trackr</span></div>
   <div class="rail-routes" id="rail-routes">
     <span class="rail-indicator" aria-hidden="true"></span>
+    <div class="dock-liquid-layer" aria-hidden="true">
+      <svg class="dock-liquid" viewBox="-100 -45 200 90" focusable="false">
+        <defs>
+          <radialGradient id="dock-liquid-fill" cx="36%" cy="16%" r="88%">
+            <stop class="dock-liquid-highlight" offset="0"/>
+            <stop offset=".56" stop-color="currentColor"/>
+            <stop class="dock-liquid-depth" offset="1"/>
+          </radialGradient>
+          <radialGradient id="dock-liquid-glow">
+            <stop offset=".18" stop-opacity=".62"/>
+            <stop offset=".57" stop-opacity=".26"/>
+            <stop offset="1" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <ellipse class="dock-liquid-halo" fill="url(#dock-liquid-glow)"/>
+        <path class="dock-liquid-drop" fill="url(#dock-liquid-fill)"/>
+      </svg>
+    </div>
     <div class="rail-scroll">
       <button type="button" class="tab-btn active" data-tab="home" aria-label="Home" aria-current="page"><span class="rail-icon" data-icon="home"></span><span class="tab-label">Home</span></button>
       <button type="button" class="tab-btn" data-tab="insights" aria-label="Insights"><span class="rail-icon" data-icon="insights"></span><span class="tab-label">Insights</span></button>
@@ -1434,14 +1452,15 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="js/money-math.js?v=v105"></script>
-<script src="js/storage.js?v=v105"></script>
-<script src="js/ledger-sync.js?v=v105"></script>
-<script src="js/supabase.js?v=v105"></script>
-<script src="js/overview.js?v=v105"></script>
-<script src="js/form-pickers.js?v=v105"></script>
-<script src="js/interactions.js?v=v105"></script>
-<script src="js/auth.js?v=v105"></script>
-<script src="js/app.js?v=v105"></script>
+<script src="js/money-math.js?v=v106"></script>
+<script src="js/storage.js?v=v106"></script>
+<script src="js/ledger-sync.js?v=v106"></script>
+<script src="js/supabase.js?v=v106"></script>
+<script src="js/overview.js?v=v106"></script>
+<script src="js/form-pickers.js?v=v106"></script>
+<script src="js/interactions.js?v=v106"></script>
+<script src="js/auth.js?v=v106"></script>
+<script src="js/liquid-dock.js?v=v106"></script>
+<script src="js/app.js?v=v106"></script>
 </body>
 </html>

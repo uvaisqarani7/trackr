@@ -153,6 +153,7 @@ html[data-theme=dark] body .spine :is(.tab-btn:not(.active),.rail-tools button) 
   transform: translate3d(var(--rail-x,0px),var(--rail-y,0px),0);
 }
 .spine[data-marker] .rail-indicator { visibility: visible; }
+.dock-liquid-layer { display: none; }
 body .spine:not([data-marker]) .tab-btn.active { background: var(--rail-fill); box-shadow: var(--rail-glow); }
 body .spine .tab-btn.active { color: #301d19; }
 body .spine[data-marker] .tab-btn.active { background: transparent; box-shadow: none; }
@@ -640,7 +641,7 @@ html[data-theme="dark"] #loading-overlay[data-intro] { --opening-rim: #f3a18b78;
     --dock-clearance: calc(var(--dock-bottom) + var(--dock-item-height) + 2 * (var(--dock-block-padding) + var(--dock-border)));
     display: flex; flex-direction: column; position: relative; height: 100dvh;
   }
-  body .spine {
+  body .spine, html[data-theme=dark] body .spine {
     --rail-item: var(--dock-item-height); --rail-pad: 5px; --dock-gap: 3px;
     --dock-safe-left: env(safe-area-inset-left, 0px);
     --dock-safe-right: env(safe-area-inset-right, 0px);
@@ -649,17 +650,33 @@ html[data-theme="dark"] #loading-overlay[data-intro] { --opening-rim: #f3a18b78;
     width: min(370px, calc(100% - 32px - var(--dock-safe-left) - var(--dock-safe-right)));
     padding: 0; margin: 0 auto; border-width: var(--dock-border);
     border-radius: 30px;
-    box-shadow: 0 7px 22px #19191c2b, inset 0 1px 0 #ffffff14;
-  }
-  html[data-theme=dark] body .spine {
-    box-shadow: 0 7px 22px #0007, inset 0 1px 0 #fffc;
+    background: linear-gradient(155deg, #27272d, #18181d 58%, #121217);
+    border-color: #ffffff24;
+    box-shadow: 0 7px 22px #14141952, inset 0 1px 0 #ffffff0b;
   }
   body #calc-fab { right: calc(16px + env(safe-area-inset-right, 0px)); }
   .spine :is(.rail-brand,.rail-tools,.rail-divider,.rail-tip,.rail-desktop-word), body .spine .tab-btn[data-sub] { display: none; }
   .rail-scroll { display: contents; }
   .rail-routes { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: var(--dock-gap); padding: var(--dock-block-padding) var(--rail-pad); }
-  .rail-indicator { width: calc((100% - 2 * var(--rail-pad) - 4 * var(--dock-gap)) / 5); border-radius: 22px; }
-  body .spine .tab-btn { justify-content: center; flex-direction: column; gap: 3px; border-radius: 22px; }
+  .rail-indicator { display: none; }
+  .dock-liquid-layer { display: block; position: absolute; inset: -14px; overflow: hidden; pointer-events: none; }
+  .dock-liquid {
+    position: absolute; left: -100px; top: -45px; width: 200px; height: 90px;
+    display: none; color: #55f2cc;
+  }
+  .spine[data-liquid-dock] .dock-liquid { display: block; }
+  .dock-liquid-highlight { stop-color: currentColor; stop-color: color-mix(in srgb, currentColor, #fff 58%); }
+  .dock-liquid-depth { stop-color: currentColor; stop-color: color-mix(in srgb, currentColor, #20142d 22%); }
+  #dock-liquid-glow stop { stop-color: var(--dock-halo, currentColor); }
+  .dock-liquid-drop { stroke: #fff5; stroke-width: .65px; }
+  body .spine .tab-btn, html[data-theme=dark] body .spine .tab-btn:not(.active) {
+    justify-content: center; flex-direction: column; gap: 7px; border-radius: 22px; color: #adaab5;
+  }
+  body .spine .tab-btn.active, body .spine:not([data-marker]) .tab-btn.active { color: #fff9ff; background: transparent; box-shadow: none; }
+  body .spine .tab-btn[data-dock-ink] .rail-icon { color: #171423; }
+  body .spine .tab-btn:focus-visible, html[data-theme=dark] body .spine .tab-btn:focus-visible {
+    outline-color: #f5eafa; outline-offset: -2px;
+  }
   .spine button .tab-label { opacity: 1; font-size: 11px; }
   .rail-icon { flex: 0 0 auto; }
   .rail-icon svg { width: 17px; height: 17px; }
@@ -730,6 +747,16 @@ html[data-theme="dark"] #loading-overlay[data-intro] { --opening-rim: #f3a18b78;
   }
   .panel-link:hover, body .topbar .icon-circle:hover { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .overview-grid :is(.btn-pill,.panel-link):hover { transform: translateY(-1px); }
+}
+@media (max-width: 780px) and (hover: hover) and (pointer: fine) {
+  body .spine .tab-btn:not(.active):hover, html[data-theme=dark] body .spine .tab-btn:not(.active):hover {
+    color: #fff; background: transparent;
+  }
+}
+@media (max-width: 780px) and (forced-colors: active) {
+  .spine .dock-liquid-layer { visibility: hidden; }
+  body .spine .tab-btn.active { outline: 1px solid ButtonText; outline-offset: -4px; }
+  body .spine .tab-btn:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 @keyframes card-arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
 @keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
