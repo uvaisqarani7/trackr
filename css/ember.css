@@ -655,7 +655,7 @@ html[data-theme="dark"] #loading-overlay[data-intro] { --opening-rim: #f3a18b78;
     box-shadow: 0 7px 22px #14141952, inset 0 1px 0 #ffffff0b;
   }
   body #calc-fab { right: calc(16px + env(safe-area-inset-right, 0px)); }
-  .spine :is(.rail-brand,.rail-tools,.rail-divider,.rail-tip,.rail-desktop-word), body .spine .tab-btn[data-sub] { display: none; }
+  .spine :is(.rail-brand,.rail-tools,.rail-divider,.rail-tip,.tab-label), body .spine .tab-btn[data-sub] { display: none; }
   .rail-scroll { display: contents; }
   .rail-routes { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: var(--dock-gap); padding: var(--dock-block-padding) var(--rail-pad); }
   .rail-indicator { display: none; }
@@ -670,14 +670,13 @@ html[data-theme="dark"] #loading-overlay[data-intro] { --opening-rim: #f3a18b78;
   #dock-liquid-glow stop { stop-color: var(--dock-halo, currentColor); }
   .dock-liquid-drop { stroke: #fff5; stroke-width: .65px; }
   body .spine .tab-btn, html[data-theme=dark] body .spine .tab-btn:not(.active) {
-    justify-content: center; flex-direction: column; gap: 7px; border-radius: 22px; color: #adaab5;
+    justify-content: center; border-radius: 22px; color: #adaab5;
   }
   body .spine .tab-btn.active, body .spine:not([data-marker]) .tab-btn.active { color: #fff9ff; background: transparent; box-shadow: none; }
   body .spine .tab-btn[data-dock-ink] .rail-icon { color: #171423; }
   body .spine .tab-btn:focus-visible, html[data-theme=dark] body .spine .tab-btn:focus-visible {
     outline-color: #f5eafa; outline-offset: -2px;
   }
-  .spine button .tab-label { opacity: 1; font-size: 11px; }
   .rail-icon { flex: 0 0 auto; }
   .rail-icon svg { width: 17px; height: 17px; }
   body .views {

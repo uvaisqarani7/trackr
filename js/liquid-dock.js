@@ -7,7 +7,7 @@
     more: [245, 196, 92]
   };
   const radiusX = 22;
-  const radiusY = 16.5;
+  const radiusY = 22;
   const duration = 426;
   const settleTime = 66;
   const directions = Array.from({ length: 8 }, (_, index) => {
@@ -59,11 +59,12 @@
     const release = ease(elapsed / 48);
     const extension = Math.min(49, 10 + .16 * Math.abs(distance));
     const compression = Math.min(.70, .44 + Math.abs(distance) / 960);
+    const travelRadiusY = 16.5 * (1 - compression);
     return {
       x: mix(from.x, to.x, ease(progress)) + overshoot * ease(progress) * spring + carry,
       y: mix(from.y, to.y, release) + 1.3 * impact,
       rx: mix(from.rx, radiusX + stretch * extension - 3.8 * impact, release),
-      ry: mix(from.ry, radiusY * (1 - compression * stretch) + 3.6 * impact, release),
+      ry: mix(from.ry, mix(radiusY, travelRadiusY, stretch) + 2.25 * impact, release),
       flow: mix(from.flow, Math.sign(distance) * (.91 * stretch + .27 * impact), release),
       fill: blend(from.fill, to.color, ease(elapsed / (travelTime * .56))),
       glow: blend(from.glow, to.color, ease(elapsed / (travelTime * .94)))

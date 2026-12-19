@@ -6,7 +6,7 @@ const AUTH_SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/
 // tests/app-shell.test.cjs checks these digests against the repository files.
 const CORE_ASSETS = {
   'css/styles.css': 'sha256-P/uUbAwhzwiXN7d7vFr6491TLKVXp2c6ILparrx/P7U=',
-  'css/ember.css': 'sha256-hKY8cwFGiBaZC657BmcB8kGaSw8peTMtqZNOg3Lyh4k=',
+  'css/ember.css': 'sha256-CYQlAJt/CD0YGfdnYAsMhByMtjWyAbb6sSj0WrlKGPI=',
   'css/form-pickers.css': 'sha256-ovxcDoBOHzoVpfqiICcURgwb37Mnu2oiaENn+6AieGU=',
   'css/auth.css': 'sha256-7fPKJuRYYH9F1KUDu8FJ2dmPV6MvRizCPaOc12ZkIHY=',
   'css/interactions.css': 'sha256-gM/jzFSSW0oohmetpwMzK495pVHZ/7q6RHqIANy7x+A=',
@@ -18,7 +18,7 @@ const CORE_ASSETS = {
   'js/form-pickers.js': 'sha256-06Za/7bgRypz7lUAVA6WYh0pwY3FAF3KygiXIilZnVA=',
   'js/interactions.js': 'sha256-v+q962cIdBWODzj//JKeJ1bBL4TfqgG5EgA0rqIkS0E=',
   'js/auth.js': 'sha256-dLANecbShKma6bBUazAzAWMFP8+klcXW/cgF8goMdf4=',
-  'js/liquid-dock.js': 'sha256-rH53fdQRqpNLAw97AeWIzPzxCP5OkFli/OiJ99bhFcs=',
+  'js/liquid-dock.js': 'sha256-rCZHBiSeoTkXECQvZrrFCGtF4y1sP6GZXP8XTBeyzWY=',
   'js/app.js': 'sha256-PxWcgvUnXbxxZq7zEhKLSKW0ULd71jrlaHW3nwcCDdA='
 };
 const OPTIONAL_FILES = {
